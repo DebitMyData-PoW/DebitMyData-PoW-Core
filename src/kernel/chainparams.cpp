@@ -564,7 +564,15 @@ public:
         fDefaultConsistencyChecks = true;
         m_is_mockable_chain = true;
 
-        m_assumeutxo_data = {};
+        m_assumeutxo_data = {
+            {
+                // For use by test/functional/feature_assumeutxo.py and wallet_assumeutxo.py
+                .height = 449,
+                .hash_serialized = AssumeutxoHash{uint256{"9fb4fccb27f72cc640622f3f8b4dd7456311cf62a464419decd4cc94ceada20e"}},
+                .m_chain_tx_count = 484,
+                .blockhash = uint256{"28f49f05ffe02ed1b452a48e78e4df96860443b530debc607cdf7d20b71e5617"},
+            },
+        };
 
         chainTxData = ChainTxData{
             .nTime = 0,

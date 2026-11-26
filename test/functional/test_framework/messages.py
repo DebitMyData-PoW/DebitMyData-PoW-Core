@@ -91,7 +91,7 @@ MAGIC_BYTES = {
     "mainnet": b"\xb1\xde\xf4\xc8",
     "testnet4": b"\xb4\xc0\xf8\x6d",
     "regtest": b"\xb6\xd3\x12\xb0",
-    "signet": b"\x0a\x03\xcf\x40",
+    "signet": b"\x5e\x96\x62\x62",  # default signet challenge
 }
 
 def sha256(s):
