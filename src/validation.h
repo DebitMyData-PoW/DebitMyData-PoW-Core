@@ -995,6 +995,10 @@ private:
 protected:
     CBlockIndex* m_best_invalid GUARDED_BY(::cs_main){nullptr};
 
+    //! The tip with the most work among the chains refused for forking off deeper than
+    //! -maxreorgdepth, while it has more work than the active chain (the warning stays on).
+    CBlockIndex* m_best_deep_fork GUARDED_BY(::cs_main){nullptr};
+
 public:
     using Options = kernel::ChainstateManagerOpts;
 

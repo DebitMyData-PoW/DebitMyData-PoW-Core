@@ -22,6 +22,8 @@ class CChainParams;
 class ValidationSignals;
 
 static constexpr auto DEFAULT_MAX_TIP_AGE{24h};
+//! Blocks of the active chain a reorganization may replace, once the node is synced (0: no limit).
+static constexpr int DEFAULT_MAX_REORG_DEPTH{10};
 
 namespace kernel {
 
@@ -40,6 +42,10 @@ struct ChainstateManagerOpts {
     std::optional<uint256> assumed_valid_block{};
     //! If the tip is older than this, the node is considered to be in initial block download.
     std::chrono::seconds max_tip_age{DEFAULT_MAX_TIP_AGE};
+    //! Once the node is synced, it does not switch to a chain that would replace more than this
+    //! many blocks of its active chain, however much work that chain has (0: no limit, as in
+    //! Bitcoin Core). Set from -maxreorgdepth; DEFAULT_MAX_REORG_DEPTH except on regtest.
+    int max_reorg_depth{0};
     DBOptions coins_db{};
     CoinsViewOptions coins_view{};
     Notifications& notifications;

@@ -9,6 +9,7 @@ namespace kernel {
 enum class Warning {
     UNKNOWN_NEW_RULES_ACTIVATED,
     LARGE_WORK_INVALID_CHAIN,
+    DEEP_REORG_REFUSED,
 };
 } // namespace kernel
 #endif // DEBITMYDATA_KERNEL_WARNING_H

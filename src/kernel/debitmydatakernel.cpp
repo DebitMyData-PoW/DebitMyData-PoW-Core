@@ -221,6 +221,8 @@ dmdk_Warning cast_dmdk_warning(kernel::Warning warning)
         return dmdk_Warning_UNKNOWN_NEW_RULES_ACTIVATED;
     case kernel::Warning::LARGE_WORK_INVALID_CHAIN:
         return dmdk_Warning_LARGE_WORK_INVALID_CHAIN;
+    case kernel::Warning::DEEP_REORG_REFUSED:
+        return dmdk_Warning_DEEP_REORG_REFUSED;
     } // no default case, so the compiler can warn about missing cases
     assert(false);
 }

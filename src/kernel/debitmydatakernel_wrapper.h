@@ -58,7 +58,8 @@ enum class SynchronizationState : dmdk_SynchronizationState {
 
 enum class Warning : dmdk_Warning {
     UNKNOWN_NEW_RULES_ACTIVATED = dmdk_Warning_UNKNOWN_NEW_RULES_ACTIVATED,
-    LARGE_WORK_INVALID_CHAIN = dmdk_Warning_LARGE_WORK_INVALID_CHAIN
+    LARGE_WORK_INVALID_CHAIN = dmdk_Warning_LARGE_WORK_INVALID_CHAIN,
+    DEEP_REORG_REFUSED = dmdk_Warning_DEEP_REORG_REFUSED
 };
 
 enum class ValidationMode : dmdk_ValidationMode {

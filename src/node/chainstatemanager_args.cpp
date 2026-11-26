@@ -14,6 +14,7 @@
 #include <uint256.h>
 #include <util/result.h>
 #include <util/strencodings.h>
+#include <util/chaintype.h>
 #include <util/translation.h>
 #include <validation.h>
 
@@ -46,6 +47,14 @@ util::Result<void> ApplyArgsManOptions(const ArgsManager& args, ChainstateManage
     }
 
     if (auto value{args.GetIntArg("-maxtipage")}) opts.max_tip_age = std::chrono::seconds{*value};
+
+    // Off on regtest by default, where tests reorganize freely.
+    const int64_t max_reorg_depth{args.GetIntArg("-maxreorgdepth",
+        opts.chainparams.GetChainType() == ChainType::REGTEST ? 0 : DEFAULT_MAX_REORG_DEPTH)};
+    if (max_reorg_depth < 0 || max_reorg_depth > 1'000'000) {
+        return util::Error{Untranslated(strprintf("Invalid -maxreorgdepth (%d): it must be from 0 (no limit) to 1000000", max_reorg_depth))};
+    }
+    opts.max_reorg_depth = static_cast<int>(max_reorg_depth);
 
     ReadDatabaseArgs(args, opts.coins_db);
     ReadCoinsViewArgs(args, opts.coins_view);

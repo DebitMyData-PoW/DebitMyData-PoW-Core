@@ -3177,12 +3177,27 @@ bool Chainstate::ConnectTip(
 CBlockIndex* Chainstate::FindMostWorkChain()
 {
     AssertLockHeld(::cs_main);
+    // A chain refused for forking off too deep no longer has more work than ours: the warning ends.
+    if (m_chainman.m_best_deep_fork && m_chain.Tip() &&
+        m_chainman.m_best_deep_fork->nChainWork <= m_chain.Tip()->nChainWork) {
+        m_chainman.m_best_deep_fork = nullptr;
+        m_chainman.GetNotifications().warningUnset(kernel::Warning::DEEP_REORG_REFUSED);
+    }
+    // Once synced, a chain that would replace more than -maxreorgdepth blocks of the active chain
+    // is not switched to, however much work it has: an attacker who mined a longer chain in secret
+    // can't erase payments that are already that deep. Its blocks stay candidates, stepped over
+    // here, so it is followed if the limit is lifted (a restart with -maxreorgdepth=0), and
+    // invalidateblock, which rewinds the active chain first, can still follow it.
+    const int max_depth{m_chainman.m_options.max_reorg_depth};
+    const bool limited{max_depth > 0 && !this->GetRole().historical && !m_chainman.IsInitialBlockDownload()};
+    std::set<const CBlockIndex*> too_deep;
     do {
         CBlockIndex *pindexNew = nullptr;
 
-        // Find the best candidate header.
+        // Find the best candidate header (not one found to fork off too deep).
         {
             std::set<CBlockIndex*, CBlockIndexWorkComparator>::reverse_iterator it = setBlockIndexCandidates.rbegin();
+            while (it != setBlockIndexCandidates.rend() && too_deep.contains(*it)) ++it;
             if (it == setBlockIndexCandidates.rend())
                 return nullptr;
             pindexNew = *it;
@@ -3228,8 +3243,27 @@ CBlockIndex* Chainstate::FindMostWorkChain()
             }
             pindexTest = pindexTest->pprev;
         }
-        if (!fInvalidAncestor)
-            return pindexNew;
+        if (fInvalidAncestor) continue;
+
+        // pindexTest is where the candidate forks off the active chain.
+        const int depth{pindexTest ? m_chain.Height() - pindexTest->nHeight : 0};
+        if (limited && depth > max_depth) {
+            too_deep.insert(pindexNew);
+            if (!m_chainman.m_best_deep_fork || pindexNew->nChainWork > m_chainman.m_best_deep_fork->nChainWork) {
+                m_chainman.m_best_deep_fork = pindexNew;
+                LogWarning("Refused a reorganization of %d blocks, deeper than -maxreorgdepth=%d: the chain ending at %s "
+                           "(height %d) has more work but forks off at height %d. This may be a 51%% attack.",
+                           depth, max_depth, pindexNew->GetBlockHash().ToString(), pindexNew->nHeight, pindexTest->nHeight);
+                m_chainman.GetNotifications().warningSet(
+                    kernel::Warning::DEEP_REORG_REFUSED,
+                    strprintf(_("A chain with more work that would replace more than %d blocks (from height %d) was refused. "
+                                "This may be an attack. If this node is on the wrong chain, use invalidateblock on the first block "
+                                "after the fork, or restart it with -maxreorgdepth=0."),
+                              max_depth, pindexTest->nHeight + 1));
+            }
+            continue;
+        }
+        return pindexNew;
     } while(true);
 }
 

@@ -314,6 +314,7 @@ typedef uint8_t dmdk_SynchronizationState;
 typedef uint8_t dmdk_Warning;
 #define dmdk_Warning_UNKNOWN_NEW_RULES_ACTIVATED ((dmdk_Warning)(0))
 #define dmdk_Warning_LARGE_WORK_INVALID_CHAIN ((dmdk_Warning)(1))
+#define dmdk_Warning_DEEP_REORG_REFUSED ((dmdk_Warning)(2))
 
 /** Callback function types */
 
