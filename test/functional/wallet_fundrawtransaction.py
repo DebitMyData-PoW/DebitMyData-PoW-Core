@@ -8,6 +8,7 @@
 from decimal import Decimal
 from itertools import product
 from math import ceil
+from test_framework.blocktools import regtest_block_reward, REGTEST_BLOCK_REWARD, COINBASE_MATURITY
 from test_framework.address import address_to_scriptpubkey
 
 from test_framework.descriptors import descsum_create
@@ -111,7 +112,7 @@ class RawTransactionsTest(DebitMyDataTestFramework):
         self.fee_tolerance = 2 * self.min_relay_tx_fee / 1000
 
         self.generate(self.nodes[2], 1)
-        self.generate(self.nodes[0], 121)
+        self.generate(self.nodes[0], COINBASE_MATURITY + 21)
 
         self.test_add_inputs_default_value()
         self.test_preset_inputs_selection()
@@ -186,7 +187,7 @@ class RawTransactionsTest(DebitMyDataTestFramework):
     def test_change_position(self):
         """Ensure setting changePosition in fundraw with an exact match is handled properly."""
         self.log.info("Test fundrawtxn changePosition option")
-        rawmatch = self.nodes[2].createrawtransaction([], {self.nodes[2].getnewaddress():50})
+        rawmatch = self.nodes[2].createrawtransaction([], {self.nodes[2].getnewaddress(): REGTEST_BLOCK_REWARD})
         rawmatch = self.nodes[2].fundrawtransaction(rawmatch, changePosition=1, subtractFeeFromOutputs=[0], fee_rate=self.fee_rate_sats_per_vb)
         assert_equal(rawmatch["changepos"], -1)
 
@@ -612,12 +613,12 @@ class RawTransactionsTest(DebitMyDataTestFramework):
 
         with WalletUnlock(wallet, "test"):
             wallet.importdescriptors([{
-                'desc': descsum_create('wpkh(tprv8ZgxMBicQKsPdYeeZbPSKd2KYLmeVKtcFA7kqCxDvDR13MQ6us8HopUR2wLcS2ZKPhLyKsqpDL2FtL73LMHcgoCL7DXsciA8eX8nbjCR2eG/0h/*h)'),
+                'desc': descsum_create('wpkh(tdmvVx9jeFmwRTE49Tyxq4g5WW6UpodyhJKiDuL18T8hu8ydZ5Di5kKpPfx3URepj7PPxSbF8KJ3J2EpkUjsUg5pENuU9sp5G1Cqv9u4Xz9iu9UC/0h/*h)'),
                 'timestamp': 'now',
                 'active': True
             },
             {
-                'desc': descsum_create('wpkh(tprv8ZgxMBicQKsPdYeeZbPSKd2KYLmeVKtcFA7kqCxDvDR13MQ6us8HopUR2wLcS2ZKPhLyKsqpDL2FtL73LMHcgoCL7DXsciA8eX8nbjCR2eG/1h/*h)'),
+                'desc': descsum_create('wpkh(tdmvVx9jeFmwRTE49Tyxq4g5WW6UpodyhJKiDuL18T8hu8ydZ5Di5kKpPfx3URepj7PPxSbF8KJ3J2EpkUjsUg5pENuU9sp5G1Cqv9u4Xz9iu9UC/1h/*h)'),
                 'timestamp': 'now',
                 'active': True,
                 'internal': True
@@ -668,7 +669,8 @@ class RawTransactionsTest(DebitMyDataTestFramework):
             self.generate(self.nodes[1], 1)
 
             # Make sure funds are received at node1.
-            assert_equal(oldBalance+Decimal('51.10000000'), self.nodes[0].getbalance())
+            matured = regtest_block_reward(self.nodes[0].getblockcount() - COINBASE_MATURITY)  # node0's block that just matured
+            assert_equal(oldBalance + Decimal('1.1') + matured, self.nodes[0].getbalance())
 
             # Restore pre-test wallet state
             wallet.sendall(recipients=[df_wallet.getnewaddress(), df_wallet.getnewaddress(), df_wallet.getnewaddress()], fee_rate=self.fee_rate_sats_per_vb)
@@ -723,7 +725,8 @@ class RawTransactionsTest(DebitMyDataTestFramework):
         fundedAndSignedTx = self.nodes[1].signrawtransactionwithwallet(fundedTx['hex'])
         self.nodes[1].sendrawtransaction(fundedAndSignedTx['hex'])
         self.generate(self.nodes[1], 1)
-        assert_equal(oldBalance+Decimal('50.19000000'), self.nodes[0].getbalance()) #0.19+block reward
+        matured = regtest_block_reward(self.nodes[0].getblockcount() - COINBASE_MATURITY)  # node0's block that just matured
+        assert_equal(oldBalance + Decimal('0.19') + matured, self.nodes[0].getbalance())
 
     def test_op_return(self):
         self.log.info("Test fundrawtxn with OP_RETURN and no vin")
@@ -751,7 +754,7 @@ class RawTransactionsTest(DebitMyDataTestFramework):
         wwatch = self.nodes[3].get_wallet_rpc('wwatch')
         # Setup change addresses for the watchonly wallet
         desc_import = [{
-            "desc": descsum_create("wpkh(tpubD6NzVbkrYhZ4YNXVQbNhMK1WqguFsUXceaVJKbmno2aZ3B6QfbMeraaYvnBSGpV3vxLyTTK9DYT1yoEck4XUScMzXoQ2U2oSmE2JyMedq3H/1/*)"),
+            "desc": descsum_create("wpkh(tdmpVzXAgfxGVDu8AHAvnaGY3z39TsN2GWmdubZEc3ER8TyEs5rZqXY3d9oAPx8f6ypKz8MJ6Q6GVv7RdPfnGP9iqh2cjEjHBupcxbZnVkG4nBaX/1/*)"),
             "timestamp": "now",
             "internal": True,
             "active": True,

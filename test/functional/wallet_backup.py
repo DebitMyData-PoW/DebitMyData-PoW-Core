@@ -34,7 +34,7 @@ from decimal import Decimal
 import os
 from random import randint
 
-from test_framework.blocktools import COINBASE_MATURITY
+from test_framework.blocktools import regtest_block_reward, REGTEST_BLOCK_REWARD, COINBASE_MATURITY
 from test_framework.test_framework import DebitMyDataTestFramework
 from test_framework.util import (
     assert_equal,
@@ -172,17 +172,18 @@ class WalletBackupTest(DebitMyDataTestFramework):
         self.log.info("Test loading backup on a pruned node when the backup was created close to the prune height of the restoring node")
         node = self.nodes[3]
         self.restart_node(3, ["-prune=1", "-fastprune=1"])
-        # Ensure the chain tip is at height 214, because this test assumes it is.
-        assert_equal(node.getchaintips()[0]["height"], 214)
+        # Ensure the chain tip is at height 2 * COINBASE_MATURITY + 14 (214 with a maturity of 100), because this test assumes it is.
+        tip = 2 * COINBASE_MATURITY + 14
+        assert_equal(node.getchaintips()[0]["height"], tip)
         # We need a few more blocks so we can actually get above an realistic
         # minimal prune height
         self.generate(node, 50, sync_fun=self.no_op)
-        # Backup created at block height 264
+        # Backup created at block height tip + 50
         node.backupwallet(node.datadir_path / 'wallet_pruned.bak')
         # Generate more blocks so we can actually prune the older blocks
         self.generate(node, 300, sync_fun=self.no_op)
-        # This gives us an actual prune height roughly in the range of 220 - 240
-        node.pruneblockchain(250)
+        # This gives us an actual prune height roughly in the range of tip + 6 to tip + 26
+        node.pruneblockchain(tip + 36)
         # The backup should be updated with the latest height (locator) for
         # the backup to load successfully this close to the prune height
         node.restorewallet('pruned', node.datadir_path / 'wallet_pruned.bak')
@@ -200,9 +201,9 @@ class WalletBackupTest(DebitMyDataTestFramework):
         self.generate(self.nodes[2], 1)
         self.generate(self.nodes[3], COINBASE_MATURITY)
 
-        assert_equal(self.nodes[0].getbalance(), 50)
-        assert_equal(self.nodes[1].getbalance(), 50)
-        assert_equal(self.nodes[2].getbalance(), 50)
+        assert_equal(self.nodes[0].getbalance(), REGTEST_BLOCK_REWARD)
+        assert_equal(self.nodes[1].getbalance(), REGTEST_BLOCK_REWARD)
+        assert_equal(self.nodes[2].getbalance(), REGTEST_BLOCK_REWARD)
         assert_equal(self.nodes[3].getbalance(), 0)
 
         self.log.info("Creating transactions")
@@ -228,9 +229,9 @@ class WalletBackupTest(DebitMyDataTestFramework):
         balance3 = self.nodes[3].getbalance()
         total = balance0 + balance1 + balance2 + balance3
 
-        # At this point, there are 214 blocks (103 for setup, then 10 rounds, then 101.)
-        # 114 are mature, so the sum of all wallets should be 114 * 50 = 5700.
-        assert_equal(total, 5700)
+        # At this point, there are 2 * COINBASE_MATURITY + 14 blocks (COINBASE_MATURITY + 3 for setup, then 10 rounds, then COINBASE_MATURITY + 1).
+        # All but the last COINBASE_MATURITY are mature, so the sum of all wallets is their block rewards.
+        assert_equal(total, sum(regtest_block_reward(h) for h in range(1, self.nodes[0].getblockcount() - COINBASE_MATURITY + 1)))
 
         ##
         # Test restoring spender wallets from backups

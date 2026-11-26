@@ -11,6 +11,7 @@ too-low-feerate transactions). The packages should be received and accepted by a
 
 from decimal import Decimal
 
+from test_framework.blocktools import COINBASE_MATURITY
 from test_framework.mempool_util import (
     DEFAULT_MIN_RELAY_TX_FEE,
 )
@@ -102,7 +103,7 @@ class PackageRelayTest(DebitMyDataTestFramework):
         self.wallet = MiniWallet(self.nodes[1])
         self.wallet_nonsegwit = MiniWallet(self.nodes[2], mode=MiniWalletMode.RAW_P2PK)
         self.generate(self.wallet_nonsegwit, 10)
-        self.generate(self.wallet, 120)
+        self.generate(self.wallet, COINBASE_MATURITY + 20)
 
         # Create the transactions.
         self.wallet.rescan_utxos(include_mempool=True)

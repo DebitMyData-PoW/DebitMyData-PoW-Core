@@ -43,22 +43,22 @@ class DumptxoutsetTest(DebitMyDataTestFramework):
 
         assert expected_path.is_file()
 
-        assert_equal(out['coins_written'], 100)
-        assert_equal(out['base_height'], 100)
+        assert_equal(out['coins_written'], COINBASE_MATURITY)
+        assert_equal(out['base_height'], COINBASE_MATURITY)
         assert_equal(out['path'], str(expected_path))
         # Blockhash should be deterministic based on mocked time.
         assert_equal(
             out['base_hash'],
-            '6885775faa46290bedfa071f22d0598c93f1d7e01f24607c4dedd69b9baa4a8f')
+            '6576147501eb8df004de8dba2e1178f67138249fb0793f35e44a803e82442a78')
 
         # UTXO snapshot hash should be deterministic based on mocked time.
         assert_equal(
             sha256sum_file(str(expected_path)).hex(),
-            'd9506d541437f5e2892d6b6ea173f55233de11601650c157a27d8f2b9d08cb6f')
+            'a7c1eff7be685efb7bdaeb831d8fa155e70eb39ad394a8cc358e65d98a8478df')
 
         assert_equal(
-            out['txoutset_hash'], 'd4453995f4f20db7bb3a604afd10d7128e8ee11159cde56d5b2fd7f55be7c74c')
-        assert_equal(out['nchaintx'], 101)
+            out['txoutset_hash'], '7ef9e95c3aad60ca10e0bcbdd720e58f5f0211b033bfa6cf2b6b210f01a40609')
+        assert_equal(out['nchaintx'], COINBASE_MATURITY + 1)
 
         # Specifying a path to an existing or invalid file will fail.
         assert_raises_rpc_error(

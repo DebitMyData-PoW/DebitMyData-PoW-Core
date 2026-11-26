@@ -10,6 +10,7 @@ import uuid
 from decimal import Decimal
 from test_framework.address import output_key_to_p2tr
 from test_framework.key import H_POINT
+from test_framework.blocktools import COINBASE_MATURITY
 from test_framework.test_framework import DebitMyDataTestFramework
 from test_framework.util import assert_equal
 from test_framework.descriptors import descsum_create
@@ -26,8 +27,8 @@ from test_framework.segwit_addr import encode_segwit_address
 # xprvs/xpubs, and m/* derived x-only pubkeys (created using independent implementation)
 KEYS = [
     {
-        "xprv": "tprv8ZgxMBicQKsPeNLUGrbv3b7qhUk1LQJZAGMuk9gVuKh9sd4BWGp1eMsehUni6qGb8bjkdwBxCbgNGdh2bYGACK5C5dRTaif9KBKGVnSezxV",
-        "xpub": "tpubD6NzVbkrYhZ4XqNGAWGWSzmxGWFwVjVTjZxh2fioKbVYi7Jx8fdbprVWsdW7mHwqjchBVas8TLZG4Xwuz4RKU4iaCqiCvoSkFCzQptqk5Y1",
+        "xprv": "tdmvVx9jeFmwRTE49UoeemwHzE4aLxmx49Q8ApSFHN5SB85uhuVNALjW7WVSi6CGpnC7EBVdudMPS1WUrs3TTwGnmtRM1rDxqyDLvpZF1tFist3u",
+        "xpub": "tdmpVzXAgfxGVDu8AGdmZLBRs5iuuJBNx92bkgYhzkJN8zY9rknnNzcKa855MtyynUHnmw1eJSDpV9uXsUQVZd9cgiUyJumbNNbGG5YkbbhUutvX",
         "pubs": [
             "83d8ee77a0f3a32a5cea96fd1624d623b836c1e5d1ac2dcde46814b619320c18",
             "a30253b018ea6fca966135bf7dd8026915427f24ccf10d4e03f7870f4128569b",
@@ -36,8 +37,8 @@ KEYS = [
         ]
     },
     {
-        "xprv": "tprv8ZgxMBicQKsPe98QUPieXy5KFPVjuZNpcC9JY7K7buJEm8nWvJogK4kTda7eLjK9U4PnMNbSjEkpjDJazeBZ4rhYNYD7N6GEdaysj1AYSb5",
-        "xpub": "tpubD6NzVbkrYhZ4XcACN3PEwNjRpR1g4tZjBVk5pdMR2B6dbd3HYhdGVZNKofAiFZd9okBserZvv58A6tBX4pE64UpXGNTSesfUW7PpW36HuKz",
+        "xprv": "tdmvVx9jeFmwRTE49UaSayUQiiSXpWghniZCSGN2gA34npfWno16VkmVnBCKX2Hbm269nWxHwLnnvY9ZKKd52LNiAkxyN98kVkax28xud7Qg4ksm",
+        "xpub": "tdmpVzXAgfxGVDu8AGQZVXiYba6sNr68giBg28UVPYFzkh7kweJWiQeKEnmxAq1eNxZU6198zbVXHce6mWkjAhuRTJu5FyJLc6fUzLTA1Gwgaffr",
         "pubs": [
             "f95886b02a84928c5c15bdca32784993105f73de27fa6ad8c1a60389b999267c",
             "71522134160685eb779857033bfc84c7626f13556154653a51dd42619064e679",
@@ -46,8 +47,8 @@ KEYS = [
         ]
     },
     {
-        "xprv": "tprv8ZgxMBicQKsPe3ZJmcj9aJ2EPZJYYCh6Lp3v82p75wspgaXmtDZ2RBtkAtWcGnW2VQDzMHQPBkCKMoYTqh1RfJKjv4PcmWVR7KqTpjsdboN",
-        "xpub": "tpubD6NzVbkrYhZ4XWb6fGPjyhgLxapUhXszv7ehQYrQWDgDX4nYWcNcbgWcM2RhYo9s2mbZcfZJ8t5LzYcr24FK79zVybsw5Qj3Rtqug8jpJMy",
+        "xprv": "tdmvVx9jeFmwRTE49UUsVGhRDkmUjerWbMCWhzywHjxZnJi6NiSqkigF8HKToZbzix9LfYJ89LhbrzezoxDJuBRY3MQbZgew1A1BCchmDD8b1sXs",
+        "xpub": "tdmpVzXAgfxGVDu8AGJzPpwZ6cRpHzFwVLpzHs6Q18BVkBALXZkFyNZ4atu6TNNuNFnzoEAYgZJWeqT3xQRAVf9SgMaFEgXm6XCYZGEc6Sto1z8j",
         "pubs": [
             "9fa5ffb68821cf559001caa0577eeea4978b29416def328a707b15e91701a2f7",
             "8a104c54cd34acba60c97dd8f1f7abc89ba9587afd88dc928e91aca7b1c50d20",
@@ -56,8 +57,8 @@ KEYS = [
         ]
     },
     {
-        "xprv": "tprv8ZgxMBicQKsPdKziibn63Rm6aNzp7dSjDnufZMStXr71Huz7iihCRpbZZZ6Voy5HyuHCWx6foHMipzMzUq4tZrtkZ24DJwz5EeNWdsuwX5h",
-        "xpub": "tpubD6NzVbkrYhZ4Wo2WcFSgSqRD9QWkGxddo6WSqsVBx7uQ8QEtM7WncKDRjhFEexK119NigyCsFygA4b7sAPQxqebyFGAZ9XVV1BtcgNzbCRR",
+        "xprv": "tdmvVx9jeFmwRTE49TmJuDgUADuDbqgCrvdGLsxo3BHCZkcKZKnJ6ZBPJHxAcxGacVKuw2oBMWNJ9cCADRQ8RpZbWFyAaKcbbhSfrk2JG2FcsXGh",
+        "xpub": "tdmpVzXAgfxGVDu8AFbRomvc35ZZAB5dkvFjvk5FkZW8Xd4ZiB5iKD4CkuXoGm3iuMx9wCYKqdcADxYemUTfWoUcL64rhxC3ibKJzqXeoTENQEk6",
         "pubs": [
             "03a669ea926f381582ec4a000b9472ba8a17347f5fb159eddd4a07036a6718eb",
             "bbf56b14b119bccafb686adec2e3d2a6b51b1626213590c3afa815d1fd36f85d",
@@ -66,8 +67,8 @@ KEYS = [
         ]
     },
     {
-        "xprv": "tprv8ZgxMBicQKsPen4PGtDwURYnCtVMDejyE8vVwMGhQWfVqB2FBPdekhTacDW4vmsKTsgC1wsncVqXiZdX2YFGAnKoLXYf42M78fQJFzuDYFN",
-        "xpub": "tpubD6NzVbkrYhZ4YF6BAXtXsqCtmv1HNyvsoSXHDsJzpnTtffH1onTEwC5SnLzCHPKPebh2i7Gxvi9kJNADcpuSmH8oM3rCYcHVtdXHjpYoKnX",
+        "xprv": "tdmvVx9jeFmwRTE49VDNZmxv1eu1HUBhQ2eZatJosZH2NdGt3s3LE1rKkcq2dzvzBc8hxWmaM1N5GRQe2JyPxNGmsrtbd7863SX2te3L3eS2PzkR",
+        "xpub": "tdmpVzXAgfxGVDu8AH3VULD3tWZLqob8J2H3AkRGawVxLVj8CiLkSfj9DEQfHohTrzPAKqze9ekEKdH8MiEhsFv6p1hPY3yjMzQ71iyHUWhJtzKB",
         "pubs": [
             "aba457d16a8d59151c387f24d1eb887efbe24644c1ee64b261282e7baebdb247",
             "c8558b7caf198e892032d91f1a48ee9bdc25462b83b4d0ac62bb7fb2a0df630e",
@@ -76,8 +77,8 @@ KEYS = [
         ]
     },
     {
-        "xprv": "tprv8ZgxMBicQKsPd91vCgRmbzA13wyip2RimYeVEkAyZvsEN5pUSB3T43SEBxPsytkxb42d64W2EiRE9CewpJQkzR8HKHLV8Uhk4dMF5yRPaTv",
-        "xpub": "tpubD6NzVbkrYhZ4Wc3i6L6N1Pp7cyVeyMcdLrFGXGDGzCfdCa5F4Zs3EY46N72Ws8QDEUYBVwXfDfda2UKSseSdU1fsBegJBhGCZyxkf28bkQ6",
+        "xprv": "tdmvVx9jeFmwRTE49TaL6hm7qnTcWKFBmd2FLRiXrrfvenh5nPx8TGdjYvB1HafszfFbbdwvn5UhW3dDijcRPA2wNgXQ75sssWyPXa1GzUP9XbE5",
+        "xpub": "tdmpVzXAgfxGVDu8AFQT1G1Fie7x4eecfceivHpzaEtrcf9KwFFYfvWZ1XkdwPTWBa8F9RsVJSaV1vEcBSLs6WjdziRvbtaZTdV5iQKiwRsfKHnB",
         "pubs": [
             "9b4d495b74887815a1ff623c055c6eac6b6b2e07d2a016d6526ebac71dd99744",
             "8e971b781b7ce7ab742d80278f2dfe7dd330f3efd6d00047f4a2071f2e7553cb",
@@ -86,8 +87,8 @@ KEYS = [
         ]
     },
     {
-        "xprv": "tprv8ZgxMBicQKsPdEhLRxxwzTv2t18j7ruoffPeqAwVA2qXJ2P66RaMZLUWQ85SjoA7xPxdSgCB9UZ72m65qbnaLPtFTfHVP3MEmkpZk1Bv8RT",
-        "xpub": "tpubD6NzVbkrYhZ4Whj8KcdYPsa9T2efHC6iExzS7gynaJdv8WdripPwjq6NaH5gQJGrLmvUwHY1smhiakUosXNDTEa6qfKUQdLKV6DJBre6XvQ",
+        "xprv": "tdmvVx9jeFmwRTE49Tg1Ww3f2AwNY9JLmvrjRKqH2T6hANo45Kth4vtGTRU3ZnqZZR9zm1HrnS6PexPMbdArXBLKC2WA5EFpsmY32H8kK8MZjkzA",
+        "xpub": "tdmpVzXAgfxGVDu8AFW8RVHnu2bi6UhmfvVD1BwjjqKd8FFJEBC7Ham5v33gDbdZM7J7nYAsbsvVNaLgKzd2TWcZahepqYbCdrR9qKRyUxfyFdHw",
         "pubs": [
             "d0c19def28bb1b39451c1a814737615983967780d223b79969ba692182c6006b",
             "cb1d1b1dc62fec1894d4c3d9a1b6738e5ff9c273a64f74e9ab363095f45e9c47",
@@ -96,8 +97,8 @@ KEYS = [
         ]
     },
     {
-        "xprv": "tprv8ZgxMBicQKsPcxbqxzcMAwQpiCD8x6qaZEJTxdKxw4w9GuMzDACTD9yhEsHGfqQcfYX4LivosLDDngTykYEp9JnTdcqY7cHqU8PpeFFKyV3",
-        "xpub": "tpubD6NzVbkrYhZ4WRddreGwaM4wHDj57S2V8XuFF9NGMLjY7PckqZ23PebZR1wGA4w84uX2vZphdZVsnREjij1ibYjEBTaTVQCEZCLs4xUDapx",
+        "xprv": "tdmvVx9jeFmwRTE49TPv2U5JRMQsKyVRBm6fCDQBqaZ5e9q9hJmfy3ctZ5HYkdamPMCFFiSRDL98HgF1iP6ER6GmRqR4HQDNvW6ycyWKa2hjCY4d",
+        "xpub": "tdmpVzXAgfxGVDu8AFE2w2KSJD5CtJtr5kj8n5WeYxn1c2HPrA56BhVi1gsBQSNQvs4n4GJU9sCn4L8UVCHnPMpD5qxyxtPTcwC1kPY73qoaNU66",
         "pubs": [
             "065cc1b92bd99e5a3e626e8296a366b2d132688eb43aea19bc14fd8f43bf07fb",
             "5b95633a7dda34578b6985e6bfd85d83ec38b7ded892a9b74a3d899c85890562",
@@ -106,8 +107,8 @@ KEYS = [
         ]
     },
     {
-        "xprv": "tprv8ZgxMBicQKsPe6zLoU8MTTXgsdJVNBErrYGpoGwHf5VGvwUzdNc7NHeCSzkJkniCxBhZWujXjmD4HZmBBrnr3URgJjM6GxRgMmEhLdqNTWG",
-        "xpub": "tpubD6NzVbkrYhZ4Xa28h7nwrsBoSepRXWRmRqsc5nyb5MHfmRjmFmRhYnG4d9dC7uxixN5AfsEv1Lz3mCAuWvERyvPgKozHUVjfo8EG6foJGy7",
+        "xprv": "tdmvVx9jeFmwRTE49UYJXJYpRdvzC8vWYBB4UWiACRCgxsqhpxonyTqJDERDFqiERS9Yr15biWKw1Yg1YsyXcXbKTjahW5KtUfT7Ts9ASj8FcGen",
+        "xpub": "tdmpVzXAgfxGVDu8AGNRRrnxJVbKkUKwSAoY4NpcuoRcvkHwyp7DC7i7fqzqueW6rpuof9m2HcWCGhuxfB4iZA1RoELeR2jsSvHZBdTzSsYBsHvt",
         "pubs": [
             "d826a0a53abb6ffc60df25b9c152870578faef4b2eb5a09bdd672bbe32cdd79b",
             "939365e0359ff6bc6f6404ee220714c5d4a0d1e36838b9e2081ede217674e2ba",
@@ -116,8 +117,8 @@ KEYS = [
         ]
     },
     {
-        "xprv": "tprv8ZgxMBicQKsPeB5o5oCsN2dVxM2mtJiYERQEBRc4JNwC1DFGYaEdNkmh8jJYVPU76YhkFoRoWTdh1p3yQGykG8TfDW34dKgrgSx28gswUyL",
-        "xpub": "tpubD6NzVbkrYhZ4Xe7aySsTmSHcXNYi3duSoj11TweMiejaqhW3Ay4DZFPZJses4sfpk4b9VHRhn8v4cKTMjugMM3hqXcqSSmRdiW8QvASXjfY",
+        "xprv": "tdmvVx9jeFmwRTE49UcPyastwYW61DeEphJY9tbHboMMjX99k35ZFP2vjEtLkXSnfAkJk9SbuFDdHKNSBcDpQk1WMxEjUz6aT1pNeBpsmXAsLRdp",
+        "xpub": "tdmpVzXAgfxGVDu8AGSWt982pQARZZ3figw1jkhkKBaHhPbPttNyU2ukBrTyQLE8XmsWkwTYGRvP4Uhtg2C11NzsibTxaEYibtZF9Yqtbh4cxSaQ",
         "pubs": [
             "e360564b2e0e8d06681b6336a29d0750210e8f34afd9afb5e6fd5fe6dba26c81",
             "76b4900f00a1dcce463b6d8e02b768518fce4f9ecd6679a13ad78ea1e4815ad3",
@@ -126,8 +127,8 @@ KEYS = [
         ]
     },
     {
-        "xprv": "tprv8ZgxMBicQKsPfEH6jHemkGDjZRnAaKFJVGH8pQU638E6SdbX9hxit1tK2sfFPfL6KS7v8FfUKxstbfEpzSymbdfBM9Y5UkrxErF9fJaKLK3",
-        "xpub": "tpubD6NzVbkrYhZ4YhJtcwKN9fsr8TJ6jeSD4Zsv6vWPTQ2VH7rHn6nK4WWBCzKK7FkdVVwm3iztCU1UmStY4hX6gRbBmp9UzK9C59dQEzeXS12",
+        "xprv": "tdmvVx9jeFmwRTE49VfbHENLqvjgEpizDPK4v9SAWSLDmFtSeUVuVzAepk9TNRb9N52AjNL257frx8sgPC51GLBWPHjw17k5TsFYjkEAu3j3nj1d",
+        "xpub": "tdmpVzXAgfxGVDu8AHViBncUinQ1oA8R7NwYW1YdDpZ9j8LgoKoKie3UHMj62ELnypFbZgttszMxEu2z6BKSBhniTvqqvUk2eS6xhuVPb1qK8hWD",
         "pubs": [
             "7631cacec3343052d87ef4d0065f61dde82d7d2db0c1cc02ef61ef3c982ea763",
             "c05e44a9e735d1b1bef62e2c0d886e6fb4923b2649b67828290f5cacc51c71b7",
@@ -136,8 +137,8 @@ KEYS = [
         ]
     },
     {
-        "xprv": "tprv8ZgxMBicQKsPdNWU38dT6aGxtqJR4oYS5kPpLVBcuKiiu7gqTYqMMqhUG6DP7pPahzPQu36sWSmeLCP1C4AwqcR5FX2RyRoZfd4B8pAnSdX",
-        "xpub": "tpubD6NzVbkrYhZ4WqYFvnJ3Vyw5TrpME8jLf3zbd1DvKbX7jbwc5wewYLKLSFRzZWV6hZj7XhsXAy7fhE5jB25DiWyNM3ztXbsXHRVCrp5BiPY",
+        "xprv": "tdmvVx9jeFmwRTE49TopeYDKXH3jUA8WTsoN3jvHBxQwJ85wGvyzpJ1XTDyGXeohVoBEDktHZtTJMKMa8vc9SXnhZXigu27ZpMvVMAzyvXCj8DiV",
+        "xpub": "tdmpVzXAgfxGVDu8AFdwZ6TTQ8i52VXwMsRqdc2juLdsFzYBRnHR2wtLuqYuBTbufGWL2txgEULpssY6H76dNp7GaxwE73yt3yPh37mFPdggCBcG",
         "pubs": [
             "2258b1c3160be0864a541854eec9164a572f094f7562628281a8073bb89173a7",
             "83df59d0a5c951cdd62b7ab225a62079f48d2a333a86e66c35420d101446e92e",
@@ -146,8 +147,8 @@ KEYS = [
         ]
     },
     {
-        "xprv": "tprv8mGPkMVz5mZuJDnC2NjjAv7E9Zqa5LCgX4zawbZu5nzTtLb5kGhPwycX4H1gtW1f5ZdTKTNtQJ61hk71F2TdcQ93EFDTpUcPBr98QRji615",
-        "xpub": "tpubDHxRtmYEE9FaBgoyv2QKaKmLibMWEfPb6NbNE7cCW4nripqrNfWz8UEPEPbHCrakwLvwFfsqoaf4pjX4gWStp4nECRf1QwBKPkLqnY8pHbj",
+        "xprv": "tdmvVxMK5ewio8fkf8f6NXTRoMPZjQs3ctL2JBEsxZXKaJZD1vCu4ajPVp7BaSzVoZrrJ8TXcJsaNDCtWJ9sSakzFJWQrzqkrCyJAhE4snpXmcVy",
+        "xpub": "tdmpVzik8583ruLpfvVDH5hZgD3uHkGUWsxVt3MLfwkFYB1TAmWKHEcCxRgpEFk4wurRh8jt4CJqCW9dgEc4iKbeG4V2xuMYArizqE672ZPMGreH",
         "pubs": [
             "00a9da96087a72258f83b338ef7f0ea8cbbe05da5f18f091eb397d1ecbf7c3d3",
             "b2749b74d51a78f5fe3ebb3a7c0ff266a468cade143dfa265c57e325177edf00",
@@ -395,7 +396,7 @@ class WalletTaprootTest(DebitMyDataTestFramework):
 
         self.log.info("Mining blocks...")
         gen_addr = self.boring.getnewaddress()
-        self.generatetoaddress(self.nodes[0], 101, gen_addr, sync_fun=self.no_op)
+        self.generatetoaddress(self.nodes[0], COINBASE_MATURITY + 1, gen_addr, sync_fun=self.no_op)
 
         self.do_test(
             "tr(XPRV)",

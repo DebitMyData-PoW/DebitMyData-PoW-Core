@@ -19,6 +19,7 @@ from test_framework.util import (
     assert_raises_rpc_error,
     bpf_cflags,
 )
+from test_framework.blocktools import COINBASE_MATURITY
 
 coinselection_tracepoints_program = """
 #include <uapi/linux/ptrace.h>
@@ -177,7 +178,7 @@ class CoinSelectionTracepointTest(DebitMyDataTestFramework):
         self.bpf = BPF(text=coinselection_tracepoints_program, usdt_contexts=[ctx], debug=0, cflags=bpf_cflags())
 
         self.log.info("Prepare wallets")
-        self.generate(self.nodes[0], 101)
+        self.generate(self.nodes[0], COINBASE_MATURITY + 1)
         wallet = self.nodes[0].get_wallet_rpc(self.default_wallet_name)
 
         self.log.info("Sending a transaction should result in all tracepoints")

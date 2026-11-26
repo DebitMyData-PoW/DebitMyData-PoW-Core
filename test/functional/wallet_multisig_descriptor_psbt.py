@@ -7,6 +7,7 @@
 This is meant to be documentation as much as functional tests, so it is kept as simple and readable as possible.
 """
 
+from test_framework.blocktools import COINBASE_MATURITY
 from test_framework.test_framework import DebitMyDataTestFramework
 from test_framework.util import (
     assert_approx,
@@ -92,7 +93,7 @@ class WalletMultisigDescriptorPSBTTest(DebitMyDataTestFramework):
 
         self.log.info("Get a mature utxo to send to the multisig...")
         coordinator_wallet = participants["signers"][0]
-        self.generatetoaddress(self.nodes[0], 101, coordinator_wallet.getnewaddress())
+        self.generatetoaddress(self.nodes[0], COINBASE_MATURITY + 1, coordinator_wallet.getnewaddress())
 
         deposit_amount = 6.15
         multisig_receiving_address = participants["multisigs"][0].getnewaddress()

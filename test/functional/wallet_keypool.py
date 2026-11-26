@@ -32,39 +32,39 @@ class KeyPoolTest(DebitMyDataTestFramework):
         nodes[0].walletpassphrase('test', 10)
         nodes[0].importdescriptors([
             {
-                "desc": "wpkh(tprv8ZgxMBicQKsPd7Uf69XL1XwhmjHopUGep8GuEiJDZmbQz6o58LninorQAfcKZWARbtRtfnLcJ5MQ2AtHcQJCCRUcMRvmDUjyEmNUWwx8UbK/0h/*h)#y4dfsj7n",
+                "desc": "wpkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/0h/*h)#6aguqg60",
                 "timestamp": "now",
                 "range": [0,0],
                 "active": True
             },
             {
-                "desc": "pkh(tprv8ZgxMBicQKsPd7Uf69XL1XwhmjHopUGep8GuEiJDZmbQz6o58LninorQAfcKZWARbtRtfnLcJ5MQ2AtHcQJCCRUcMRvmDUjyEmNUWwx8UbK/1h/*h)#a0nyvl0k",
+                "desc": "pkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/1h/*h)#gj623vz6",
                 "timestamp": "now",
                 "range": [0,0],
                 "active": True
             },
             {
-                "desc": "sh(wpkh(tprv8ZgxMBicQKsPd7Uf69XL1XwhmjHopUGep8GuEiJDZmbQz6o58LninorQAfcKZWARbtRtfnLcJ5MQ2AtHcQJCCRUcMRvmDUjyEmNUWwx8UbK/2h/*h))#lmeu2axg",
+                "desc": "sh(wpkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/2h/*h))#tp2u8gza",
                 "timestamp": "now",
                 "range": [0,0],
                 "active": True
             },
             {
-                "desc": "wpkh(tprv8ZgxMBicQKsPd7Uf69XL1XwhmjHopUGep8GuEiJDZmbQz6o58LninorQAfcKZWARbtRtfnLcJ5MQ2AtHcQJCCRUcMRvmDUjyEmNUWwx8UbK/3h/*h)#jkl636gm",
+                "desc": "wpkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/3h/*h)#rhkxe3vd",
                 "timestamp": "now",
                 "range": [0,0],
                 "active": True,
                 "internal": True
             },
             {
-                "desc": "pkh(tprv8ZgxMBicQKsPd7Uf69XL1XwhmjHopUGep8GuEiJDZmbQz6o58LninorQAfcKZWARbtRtfnLcJ5MQ2AtHcQJCCRUcMRvmDUjyEmNUWwx8UbK/4h/*h)#l3crwaus",
+                "desc": "pkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/4h/*h)#mh9kj53z",
                 "timestamp": "now",
                 "range": [0,0],
                 "active": True,
                 "internal": True
             },
             {
-                "desc": "sh(wpkh(tprv8ZgxMBicQKsPd7Uf69XL1XwhmjHopUGep8GuEiJDZmbQz6o58LninorQAfcKZWARbtRtfnLcJ5MQ2AtHcQJCCRUcMRvmDUjyEmNUWwx8UbK/5h/*h))#qg8wa75f",
+                "desc": "sh(wpkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/5h/*h))#5j5wstsu",
                 "timestamp": "now",
                 "range": [0,0],
                 "active": True,

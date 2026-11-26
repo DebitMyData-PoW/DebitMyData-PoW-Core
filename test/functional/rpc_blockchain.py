@@ -29,6 +29,8 @@ import subprocess
 import textwrap
 
 from test_framework.blocktools import (
+    COINBASE_MATURITY,
+    regtest_block_reward,
     MAX_FUTURE_BLOCK_TIME,
     TIME_GENESIS_BLOCK,
     REGTEST_N_BITS,
@@ -61,7 +63,7 @@ from test_framework.util import (
 from test_framework.wallet import MiniWallet
 
 
-HEIGHT = 200  # blocks mined
+HEIGHT = COINBASE_MATURITY + 100  # blocks mined: 100 of them have mature coinbases (200 with a maturity of 100)
 TIME_RANGE_STEP = 600  # ten-minute steps
 TIME_RANGE_MTP = TIME_GENESIS_BLOCK + (HEIGHT - 6) * TIME_RANGE_STEP
 TIME_RANGE_TIP = TIME_GENESIS_BLOCK + (HEIGHT - 1) * TIME_RANGE_STEP
@@ -83,7 +85,7 @@ class BlockchainTest(DebitMyDataTestFramework):
         self.restart_node(
             0,
             extra_args=[
-                "-stopatheight=207",
+                f"-stopatheight={HEIGHT + 7}",
                 "-checkblocks=-1",  # Check all blocks
                 "-prune=1",  # Set pruning after rescan is complete
             ],
@@ -170,7 +172,7 @@ class BlockchainTest(DebitMyDataTestFramework):
         assert res['pruned']
         assert not res['automatic_pruning']
 
-        self.restart_node(0, ['-stopatheight=207'])
+        self.restart_node(0, [f'-stopatheight={HEIGHT + 7}'])
         res = self.nodes[0].getblockchaininfo()
         # should have exact keys
         assert_equal(sorted(res.keys()), keys)
@@ -189,7 +191,7 @@ class BlockchainTest(DebitMyDataTestFramework):
             expected_msg='Error: Invalid format () for -testactivationheight=name@height.',
         )
         self.start_node(0, extra_args=[
-            '-stopatheight=207',
+            f'-stopatheight={HEIGHT + 7}',
             '-prune=550',
         ])
 
@@ -271,13 +273,21 @@ class BlockchainTest(DebitMyDataTestFramework):
             '-testactivationheight=segwit@6',
         ])
 
-        gbci207 = self.nodes[0].getblockchaininfo()
-        self.check_signalling_deploymentinfo_result(self.nodes[0].getdeploymentinfo(), gbci207["blocks"], gbci207["bestblockhash"], "started")
+        if HEIGHT + 7 <= 287:
+            gbci207 = self.nodes[0].getblockchaininfo()
+            self.check_signalling_deploymentinfo_result(self.nodes[0].getdeploymentinfo(), gbci207["blocks"], gbci207["bestblockhash"], "started")
 
-        # block just prior to lock in
-        self.generate(self.wallet, 287 - gbci207["blocks"])
-        gbci287 = self.nodes[0].getblockchaininfo()
-        self.check_signalling_deploymentinfo_result(self.nodes[0].getdeploymentinfo(), gbci287["blocks"], gbci287["bestblockhash"], "locked_in")
+            # block just prior to lock in
+            self.generate(self.wallet, 287 - gbci207["blocks"])
+            gbci287 = self.nodes[0].getblockchaininfo()
+            self.check_signalling_deploymentinfo_result(self.nodes[0].getdeploymentinfo(), gbci287["blocks"], gbci287["bestblockhash"], "locked_in")
+        else:
+            # With a coinbase maturity above 100, the chain is already past the second signalling
+            # period (blocks 144 to 287): its blocks are checked by hash below.
+            gbci207 = {"blocks": 207, "bestblockhash": self.nodes[0].getblockhash(207)}
+            self.check_signalling_deploymentinfo_result(self.nodes[0].getdeploymentinfo(self.nodes[0].getblockhash(287)), 287, self.nodes[0].getblockhash(287), "locked_in")
+            # The same 80 blocks as above, so that the tip is past the headers known from earlier
+            self.generate(self.wallet, 287 - 207)
 
         # calling with an explicit hash works
         self.check_signalling_deploymentinfo_result(self.nodes[0].getdeploymentinfo(gbci207["bestblockhash"]), gbci207["blocks"], gbci207["bestblockhash"], "started")
@@ -326,7 +336,7 @@ class BlockchainTest(DebitMyDataTestFramework):
         self.nodes[0].reconsiderblock(blockhash)
 
         chaintxstats = self.nodes[0].getchaintxstats(nblocks=1)
-        # 200 txs plus genesis tx
+        # HEIGHT txs plus genesis tx
         assert_equal(chaintxstats['txcount'], HEIGHT + 1)
         # tx rate should be 1 per 10 minutes, or 1/600
         # we have to round because of binary math
@@ -362,11 +372,11 @@ class BlockchainTest(DebitMyDataTestFramework):
         node = self.nodes[0]
         res = node.gettxoutsetinfo()
 
-        assert_equal(res['total_amount'], Decimal('8725.00000000'))
+        assert_equal(res['total_amount'], sum(regtest_block_reward(h) for h in range(1, HEIGHT + 1)))
         assert_equal(res['transactions'], HEIGHT)
         assert_equal(res['height'], HEIGHT)
         assert_equal(res['txouts'], HEIGHT)
-        assert_equal(res['bogosize'], 16800),
+        assert_equal(res['bogosize'], HEIGHT * 84),
         assert_equal(res['bestblock'], node.getblockhash(HEIGHT))
         size = res['disk_size']
         assert size > 6400
@@ -437,7 +447,7 @@ class BlockchainTest(DebitMyDataTestFramework):
         # Validate the gettxout response
         assert_equal(txout['bestblock'], best_block_hash)
         assert_equal(txout['confirmations'], 1)
-        assert_equal(txout['value'], 25)
+        assert_equal(txout['value'], regtest_block_reward(block['height']))
         assert_equal(txout['scriptPubKey']['address'], self.wallet.get_address())
         assert_equal(txout['scriptPubKey']['hex'], self.wallet.get_output_script().hex())
         decoded_script = node.decodescript(self.wallet.get_output_script().hex())

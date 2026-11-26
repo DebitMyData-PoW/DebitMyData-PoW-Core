@@ -7,6 +7,7 @@
 from decimal import Decimal, getcontext
 from itertools import product
 
+from test_framework.blocktools import REGTEST_BLOCK_REWARD
 from test_framework.authproxy import JSONRPCException
 from test_framework.descriptors import descsum_create
 from test_framework.test_framework import DebitMyDataTestFramework
@@ -204,8 +205,8 @@ class WalletSendTest(DebitMyDataTestFramework):
         # w2 contains the private keys for w3
         self.nodes[1].createwallet(wallet_name="w2", blank=True)
         w2 = self.nodes[1].get_wallet_rpc("w2")
-        xpriv = "tprv8ZgxMBicQKsPfHCsTwkiM1KT56RXbGGTqvc2hgqzycpwbHqqpcajQeMRZoBD35kW4RtyCemu6j34Ku5DEspmgjKdt2qe4SvRch5Kk8B8A2v"
-        xpub = "tpubD6NzVbkrYhZ4YkEfMbRJkQyZe7wTkbTNRECozCtJPtdLRn6cT1QKb8yHjwAPcAr26eHBFYs5iLiFFnCbwPRsncCKUKCfubHDMGKzMVcN1Jg"
+        xpriv = "tdmvVx9jeFmwRTE49ViX3y2SnXUmxLPdaQG65W6VQKcbgCP3VdA9pf5GqGmvUxWfKiSb97Ko8C4yNudqYvJqeacMPNqbTedP2SwcD85158TcWri3"
+        xpub = "tdmpVzXAgfxGVDu8AHYdxXGafP97Wfo4UPtZfNCx7hqXe4qHeUTa3Jx6HtMZ8mHe4KAgxJ3EJCBpSQugrfekFaUdF32T4BF5qMP6jBc6B8MVMMCE"
         w2.importdescriptors([{
             "desc": descsum_create("wpkh(" + xpriv + "/0/0/*)"),
             "timestamp": "now",
@@ -370,7 +371,7 @@ class WalletSendTest(DebitMyDataTestFramework):
         res = self.test_send(from_wallet=w0, to_wallet=w1, amount=51, inputs=[], add_to_wallet=False)
         assert res["complete"]
         utxo1 = w0.listunspent()[0]
-        assert_equal(utxo1["amount"], 50)
+        assert_equal(utxo1["amount"], REGTEST_BLOCK_REWARD)
         ERR_NOT_ENOUGH_PRESET_INPUTS = "The preselected coins total amount does not cover the transaction target. " \
                                        "Please allow other inputs to be automatically selected or include more coins manually"
         self.test_send(from_wallet=w0, to_wallet=w1, amount=51, inputs=[utxo1],
@@ -392,7 +393,7 @@ class WalletSendTest(DebitMyDataTestFramework):
         res = self.test_send(from_wallet=w0, to_wallet=w1, amount=1, add_to_wallet=False, change_type="legacy", change_position=0)
         assert res["complete"]
         change_address = self.nodes[0].decodepsbt(res["psbt"])["tx"]["vout"][0]["scriptPubKey"]["address"]
-        assert change_address[0] == "m" or change_address[0] == "n"
+        assert change_address[0] == "T"  # DebitMyData test networks' legacy addresses
 
         self.log.info("Set lock time...")
         height = self.nodes[0].getblockchaininfo()["blocks"]

@@ -39,7 +39,8 @@ class WalletGroupTest(DebitMyDataTestFramework):
     def run_test(self):
         self.log.info("Setting up")
         # Mine some coins
-        self.generate(self.nodes[0], COINBASE_MATURITY + 1)
+        # A few more mature coins than with Bitcoin's 50-coin rewards, for the 500 coins sent below
+        self.generate(self.nodes[0], COINBASE_MATURITY + 16)
 
         # Get some addresses from the two nodes
         addr1 = [self.nodes[1].getnewaddress() for _ in range(3)]

@@ -17,6 +17,7 @@ from test_framework.util import (
     assert_greater_than,
     sha256sum_file,
 )
+from test_framework.blocktools import COINBASE_MATURITY
 
 
 class ToolWalletTest(DebitMyDataTestFramework):
@@ -324,7 +325,7 @@ class ToolWalletTest(DebitMyDataTestFramework):
     def test_chainless_conflicts(self):
         self.log.info("Test wallet tool when wallet contains conflicting transactions")
         self.restart_node(0)
-        self.generate(self.nodes[0], 101)
+        self.generate(self.nodes[0], COINBASE_MATURITY + 1)
 
         def_wallet = self.nodes[0].get_wallet_rpc(self.default_wallet_name)
 
@@ -390,7 +391,7 @@ class ToolWalletTest(DebitMyDataTestFramework):
         # in one or more overflow pages. We want to make sure that our tooling can dump such
         # records, even when they span multiple pages. To make a large record, we just need
         # to make a very big transaction.
-        self.generate(self.nodes[0], 101)
+        self.generate(self.nodes[0], COINBASE_MATURITY + 1)
         def_wallet = self.nodes[0].get_wallet_rpc(self.default_wallet_name)
         outputs = {}
         for i in range(500):

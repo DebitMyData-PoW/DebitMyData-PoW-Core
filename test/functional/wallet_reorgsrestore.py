@@ -23,6 +23,7 @@ from test_framework.util import (
         assert_not_equal,
         assert_raises_rpc_error
 )
+from test_framework.blocktools import COINBASE_MATURITY
 
 class ReorgsRestoreTest(DebitMyDataTestFramework):
     def set_test_params(self):
@@ -51,7 +52,7 @@ class ReorgsRestoreTest(DebitMyDataTestFramework):
         node0_coinbase_tx_hash = wallet0.getblock(wallet0.getbestblockhash(), verbose=1)['tx'][0]
 
         # Mine 100 blocks on top to mature the coinbase and create a descendant
-        self.generate(self.nodes[0], 101, sync_fun=self.no_op)
+        self.generate(self.nodes[0], COINBASE_MATURITY + 1, sync_fun=self.no_op)
         # Make descendant, send-to-self
         descendant_tx_id = wallet0.sendtoaddress(wallet0.getnewaddress(), 1)
 
@@ -94,12 +95,14 @@ class ReorgsRestoreTest(DebitMyDataTestFramework):
         node = self.nodes[0]
         # Receive coinbase reward on a new wallet
         node.createwallet(wallet_name="reorg_crash", load_on_startup=True)
-        wallet = node.get_wallet_rpc("reorg_crash")
-        self.generatetoaddress(node, 1, wallet.getnewaddress(), sync_fun=self.no_op)
 
-        # Restart to ensure node and wallet are flushed
+        # DebitMyData flushes the chainstate on the first new tip after a startup (the mandatory
+        # anchor watcher), so the invalidation below must not be that first new tip: restart, then
+        # mine. That flush stores the block in the node and the wallet, as a restart after it would.
         self.restart_node(0)
         wallet = node.get_wallet_rpc("reorg_crash")
+        with node.assert_debug_log(["MandatoryAnchorWatcher: correct chain connected"]):
+            self.generatetoaddress(node, 1, wallet.getnewaddress(), sync_fun=self.no_op)
         assert_greater_than(wallet.getbalances()["mine"]["immature"], 0)
 
         # Disconnect tip and sync wallet state

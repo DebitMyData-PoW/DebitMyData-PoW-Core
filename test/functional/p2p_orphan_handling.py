@@ -5,7 +5,7 @@
 
 import time
 
-from test_framework.blocktools import MAX_STANDARD_TX_WEIGHT
+from test_framework.blocktools import COINBASE_MATURITY, MAX_STANDARD_TX_WEIGHT
 from test_framework.mempool_util import (
     create_large_orphan,
     tx_in_orphanage,
@@ -820,7 +820,7 @@ class OrphanHandlingTest(DebitMyDataTestFramework):
         self.wallet_nonsegwit = MiniWallet(self.nodes[0], mode=MiniWalletMode.RAW_P2PK)
         self.generate(self.wallet_nonsegwit, 10)
         self.wallet = MiniWallet(self.nodes[0])
-        self.generate(self.wallet, 160)
+        self.generate(self.wallet, COINBASE_MATURITY + 60)
 
         self.test_arrival_timing_orphan()
         self.test_orphan_rejected_parents_exceptions()

@@ -5,6 +5,7 @@
 
 from decimal import Decimal
 
+from test_framework.blocktools import COINBASE_MATURITY
 from test_framework.messages import (
     COIN,
     MAX_BIP125_RBF_SEQUENCE,
@@ -79,7 +80,7 @@ class PackageRBFTest(DebitMyDataTestFramework):
 
         # Make more than enough coins for the sum of all tests,
         # otherwise a wallet rescan is needed later
-        self.generate(self.wallet, 300)
+        self.generate(self.wallet, COINBASE_MATURITY + 200)
         self.coins = self.wallet.get_utxos(mark_as_spent=False)
 
         self.test_package_rbf_basic()

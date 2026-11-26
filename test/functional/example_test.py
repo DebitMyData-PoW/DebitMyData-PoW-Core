@@ -82,7 +82,7 @@ class ExampleTest(DebitMyDataTestFramework):
         """Override test parameters for your individual test.
 
         This method must be overridden and num_nodes must be explicitly set."""
-        # By default every test loads a pre-mined chain of 200 blocks from cache.
+        # By default every test loads a pre-mined chain of CACHE_HEIGHT + 1 blocks from cache.
         # Set setup_clean_chain to True to skip this and start from the Genesis
         # block.
         self.setup_clean_chain = True

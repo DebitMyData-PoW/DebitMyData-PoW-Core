@@ -11,7 +11,7 @@ RPCs tested are:
 """
 from collections import defaultdict
 
-from test_framework.blocktools import COINBASE_MATURITY
+from test_framework.blocktools import REGTEST_BLOCK_REWARD, COINBASE_MATURITY
 from test_framework.descriptors import descsum_create
 from test_framework.test_framework import DebitMyDataTestFramework
 from test_framework.util import assert_equal, assert_raises_rpc_error
@@ -81,10 +81,10 @@ class WalletLabelsTest(DebitMyDataTestFramework):
         assert_raises_rpc_error(-8, "Invalid 'purpose' argument, must be a known purpose string, typically 'send', or 'receive'.", node.listlabels, "unknown")
 
         # Note each time we call generate, all generated coins go into
-        # the same address, so we call twice to get two addresses w/50 each
+        # the same address, so we call twice to get two addresses with a block reward each
         self.generatetoaddress(node, nblocks=1, address=node.getnewaddress(label='coinbase'))
         self.generatetoaddress(node, nblocks=COINBASE_MATURITY + 1, address=node.getnewaddress(label='coinbase'))
-        assert_equal(node.getbalance(), 100)
+        assert_equal(node.getbalance(), 2 * REGTEST_BLOCK_REWARD)
 
         # there should be 2 address groups
         # each with 1 address with a balance of 50 DebitMyDatas
@@ -96,14 +96,14 @@ class WalletLabelsTest(DebitMyDataTestFramework):
         for address_group in address_groups:
             assert_equal(len(address_group), 1)
             assert_equal(len(address_group[0]), 3)
-            assert_equal(address_group[0][1], 50)
+            assert_equal(address_group[0][1], REGTEST_BLOCK_REWARD)
             assert_equal(address_group[0][2], 'coinbase')
             linked_addresses.add(address_group[0][0])
 
-        # send 50 from each address to a third address not in this wallet
-        common_address = "msf4WtN1YQKXvNtvdFYt9JBnUD2FB41kjr"
+        # send the block reward of each address to a third address not in this wallet
+        common_address = "TN7KDtekt71EJSUwVxEDqXfbX1ArTaeRHA"
         node.sendmany(
-            amounts={common_address: 100},
+            amounts={common_address: 2 * REGTEST_BLOCK_REWARD},
             subtractfeefrom=[common_address],
             minconf=1,
         )
@@ -187,9 +187,9 @@ class WalletLabelsTest(DebitMyDataTestFramework):
         node.createwallet(wallet_name='watch_only', disable_private_keys=True)
         wallet_watch_only = node.get_wallet_rpc('watch_only')
         BECH32_VALID = {
-            '✔️_VER15_PROG40': 'bcrt10qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqxkg7fn',
-            '✔️_VER16_PROG03': 'bcrt1sqqqqq8uhdgr',
-            '✔️_VER16_PROB02': 'bcrt1sqqqq4wstyw',
+            '✔️_VER15_PROG40': 'dmrt10qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq0yu5pp',
+            '✔️_VER16_PROG03': 'dmrt1sqqqqq0p02z8',
+            '✔️_VER16_PROB02': 'dmrt1sqqqqr0rc7d',
         }
         BECH32_INVALID = {
             '❌_VER15_PROG41': 'bcrt1sqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqajlxj8',

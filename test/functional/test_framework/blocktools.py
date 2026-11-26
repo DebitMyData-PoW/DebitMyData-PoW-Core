@@ -53,12 +53,12 @@ MAX_STANDARD_TX_SIGOPS = 4000
 MAX_STANDARD_TX_WEIGHT = 400000
 
 # Genesis block time (regtest)
-TIME_GENESIS_BLOCK = 1296688602
+TIME_GENESIS_BLOCK = 1771620726
 
 MAX_FUTURE_BLOCK_TIME = 2 * 60 * 60
 
 # Coinbase transaction outputs can only be spent after this number of new blocks (network rule)
-COINBASE_MATURITY = 100
+COINBASE_MATURITY = 250
 
 # From BIP141
 WITNESS_COMMITMENT_HEADER = b"\xaa\x21\xa9\xed"
@@ -70,6 +70,18 @@ VERSIONBITS_LAST_OLD_BLOCK_VERSION = 4
 MIN_BLOCKS_TO_KEEP = 288
 
 REGTEST_RETARGET_PERIOD = 150
+# The block reward (DMD) and its cycle on regtest: it halves every 150 blocks, and starts again
+# at 35 DMD every 4,800 blocks.
+REGTEST_BLOCK_REWARD = 35
+REGTEST_SUBSIDY_CYCLE = 4800
+
+
+def regtest_block_reward(height):
+    """The block reward of the regtest block at this height, in coins (a Decimal): 35, then
+    halved every 150 blocks, starting again at 35 every 4,800 blocks."""
+    from decimal import Decimal
+    halvings = (height % REGTEST_SUBSIDY_CYCLE) // REGTEST_RETARGET_PERIOD
+    return Decimal((REGTEST_BLOCK_REWARD * 100_000_000) >> halvings) / 100_000_000
 
 REGTEST_N_BITS = 0x207fffff  # difficulty retargeting is disabled in REGTEST chainparams"
 REGTEST_TARGET = 0x7fffff0000000000000000000000000000000000000000000000000000000000
@@ -169,7 +181,7 @@ def script_BIP34_coinbase_height(height):
     return CScript([CScriptNum(height)])
 
 
-def create_coinbase(height, pubkey=None, *, script_pubkey=None, extra_output_script=None, fees=0, nValue=50, halving_period=REGTEST_RETARGET_PERIOD):
+def create_coinbase(height, pubkey=None, *, script_pubkey=None, extra_output_script=None, fees=0, nValue=REGTEST_BLOCK_REWARD, halving_period=REGTEST_RETARGET_PERIOD):
     """Create a coinbase transaction.
 
     If pubkey is passed in, the coinbase output will be a P2PK output;
@@ -182,8 +194,8 @@ def create_coinbase(height, pubkey=None, *, script_pubkey=None, extra_output_scr
     coinbase.vin.append(CTxIn(NULL_OUTPOINT, script_BIP34_coinbase_height(height), MAX_SEQUENCE_NONFINAL))
     coinbaseoutput = CTxOut()
     coinbaseoutput.nValue = nValue * COIN
-    if nValue == 50:
-        halvings = int(height / halving_period)
+    if nValue == REGTEST_BLOCK_REWARD:
+        halvings = int((height % REGTEST_SUBSIDY_CYCLE) / halving_period)
         coinbaseoutput.nValue >>= halvings
         coinbaseoutput.nValue += fees
     if pubkey is not None:

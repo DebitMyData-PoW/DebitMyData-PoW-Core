@@ -16,6 +16,7 @@ from test_framework.test_framework import DebitMyDataTestFramework
 from test_framework.util import assert_equal, assert_greater_than_or_equal, assert_raises_rpc_error
 from test_framework.wallet import MiniWallet
 from test_framework.mempool_util import DEFAULT_CLUSTER_LIMIT
+from test_framework.blocktools import COINBASE_MATURITY
 
 MAX_DISCONNECTED_TX_POOL_BYTES = 20_000_000
 
@@ -124,7 +125,7 @@ class MempoolUpdateFromBlockTest(DebitMyDataTestFramework):
         # Generate coins for the hundreds of transactions we will make
         parent_target_vsize = 100_000
         wallet = MiniWallet(self.nodes[0])
-        self.generate(wallet, (MAX_DISCONNECTED_TX_POOL_BYTES // parent_target_vsize) + 100)
+        self.generate(wallet, (MAX_DISCONNECTED_TX_POOL_BYTES // parent_target_vsize) + COINBASE_MATURITY)
 
         assert_equal(self.nodes[0].getrawmempool(), [])
 
@@ -177,7 +178,7 @@ class MempoolUpdateFromBlockTest(DebitMyDataTestFramework):
         self.log.info('Check that too long chains on reorg are handled')
 
         wallet = MiniWallet(self.nodes[0])
-        self.generate(wallet, 101)
+        self.generate(wallet, COINBASE_MATURITY + 1)
 
         assert_equal(self.nodes[0].getrawmempool(), [])
 

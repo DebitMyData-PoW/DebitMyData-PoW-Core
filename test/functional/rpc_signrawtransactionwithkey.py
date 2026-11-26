@@ -4,6 +4,7 @@
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """Test transaction signing using the signrawtransactionwithkey RPC."""
 
+from test_framework.blocktools import REGTEST_BLOCK_REWARD
 from test_framework.messages import (
     COIN,
 )
@@ -42,7 +43,7 @@ INPUTS = [
     {'txid': '83a4f6a6b73660e13ee6cb3c6063fa3759c50c9b7521d0536022961898f4fb02', 'vout': 0,
      'scriptPubKey': '76a914669b857c03a5ed269d5d85a1ffac9ed5d663072788ac'},
 ]
-OUTPUTS = {'mpLQjfK79b7CCV4VMJWEWAj5Mpx8Up5zxB': 0.1}
+OUTPUTS = {'TJnfSfbrVHntaYeWE1BaCQCtQd6joJsF3D': 0.1}
 
 class SignRawTransactionWithKeyTest(DebitMyDataTestFramework):
     def set_test_params(self):
@@ -66,7 +67,7 @@ class SignRawTransactionWithKeyTest(DebitMyDataTestFramework):
         1) The transaction has a complete set of signatures
         2) No script verification error occurred"""
         self.log.info("Test valid raw transaction with one input")
-        privKeys = ['cUeKHd5orzT3mz8P9pxyREHfsWtVfgsfDjiZZBcjUBAaGk1BTj7N', 'cVKpPfVKSJxKqVpE9awvXNWuLHCa5j5tiE7K6zbUSptFpTEtiFrA']
+        privKeys = ['VfyJzCWRovJixBX3iLotoDwGRXeVGSQDjR4ZpHgNtAVqKWkitpun', 'Vgep6EuwPEp11hCti6nquNAVtHxZgUcTDuTKN6f7rpDWsEA6p3vi']
         rawTx = self.nodes[0].createrawtransaction(INPUTS, OUTPUTS)
         rawTxSigned = self.nodes[0].signrawtransactionwithkey(rawTx, privKeys, INPUTS)
 
@@ -78,7 +79,7 @@ class SignRawTransactionWithKeyTest(DebitMyDataTestFramework):
         embedded_privkey, embedded_pubkey = generate_keypair(wif=True)
         p2sh_p2wsh_address = self.nodes[0].createmultisig(1, [embedded_pubkey.hex()], "p2sh-segwit")
         # send transaction to P2SH-P2WSH 1-of-1 multisig address
-        self.send_to_address(p2sh_p2wsh_address["address"], 49.999)
+        self.send_to_address(p2sh_p2wsh_address["address"], REGTEST_BLOCK_REWARD - Decimal("0.001"))
         self.generate(self.nodes[0], 1)
         # Get the UTXO info from scantxoutset
         unspent_output = self.nodes[0].scantxoutset('start', [p2sh_p2wsh_address['descriptor']])['unspents'][0]
@@ -87,7 +88,7 @@ class SignRawTransactionWithKeyTest(DebitMyDataTestFramework):
         unspent_output['redeemScript'] = script_to_p2wsh_script(unspent_output['witnessScript']).hex()
         assert_equal(spk, unspent_output['scriptPubKey'])
         # Now create and sign a transaction spending that output on node[0], which doesn't know the scripts or keys
-        spending_tx = self.nodes[0].createrawtransaction([unspent_output], {getnewdestination()[2]: Decimal("49.998")})
+        spending_tx = self.nodes[0].createrawtransaction([unspent_output], {getnewdestination()[2]: REGTEST_BLOCK_REWARD - Decimal("0.002")})
         spending_tx_signed = self.nodes[0].signrawtransactionwithkey(spending_tx, [embedded_privkey], [unspent_output])
         self.assert_signing_completed_successfully(spending_tx_signed)
 
@@ -97,10 +98,10 @@ class SignRawTransactionWithKeyTest(DebitMyDataTestFramework):
 
     def keyless_signing_test(self):
         self.log.info("Test that keyless 'signing' of pay-to-anchor input succeeds")
-        [txid, vout] = self.send_to_address(p2a(), 49.999)
+        [txid, vout] = self.send_to_address(p2a(), REGTEST_BLOCK_REWARD - Decimal("0.001"))
         spending_tx = self.nodes[0].createrawtransaction(
             [{"txid": txid, "vout": vout}],
-            [{getnewdestination()[2]: Decimal("49.998")}])
+            [{getnewdestination()[2]: REGTEST_BLOCK_REWARD - Decimal("0.002")}])
         spending_tx_signed = self.nodes[0].signrawtransactionwithkey(spending_tx, [], [])
         self.assert_signing_completed_successfully(spending_tx_signed)
         assert self.nodes[0].testmempoolaccept([spending_tx_signed["hex"]])[0]["allowed"]

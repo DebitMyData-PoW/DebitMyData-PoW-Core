@@ -21,6 +21,7 @@ from test_framework.util import (
 from test_framework.wallet import MiniWallet
 from test_framework.address import ADDRESS_BCRT1_UNSPENDABLE
 from test_framework.mempool_util import DEFAULT_CLUSTER_LIMIT
+from test_framework.blocktools import COINBASE_MATURITY
 
 MAX_REPLACEMENT_LIMIT = 100
 
@@ -31,7 +32,7 @@ class ReplaceByFeeTest(DebitMyDataTestFramework):
 
     def run_test(self):
         self.wallet = MiniWallet(self.nodes[0])
-        self.generate(self.nodes[0], 100)
+        self.generate(self.nodes[0], COINBASE_MATURITY)
 
         self.log.info("Running test simple doublespend...")
         self.test_simple_doublespend()

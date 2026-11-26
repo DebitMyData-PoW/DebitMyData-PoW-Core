@@ -83,7 +83,7 @@ class RejectLowDifficultyHeadersTest(DebitMyDataTestFramework):
             assert len(chaintips) == 1
             assert {
                 'height': 0,
-                'hash': '0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206',
+                'hash': '0b900da7de6aec2907cab40e63d39a5bd59f0f4f19ff22f637fef3e82876da61',
                 'branchlen': 0,
                 'status': 'active',
             } in chaintips
@@ -98,7 +98,7 @@ class RejectLowDifficultyHeadersTest(DebitMyDataTestFramework):
 
         assert {
             'height': 0,
-            'hash': '0f9188f13cb7b2c71f2a335e3a4fc328bf5beb436012afca590b1a11466e2206',
+            'hash': '0b900da7de6aec2907cab40e63d39a5bd59f0f4f19ff22f637fef3e82876da61',
             'branchlen': 0,
             'status': 'active',
         } in self.nodes[2].getchaintips()

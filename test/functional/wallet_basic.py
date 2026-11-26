@@ -6,7 +6,7 @@
 from decimal import Decimal
 from itertools import product
 
-from test_framework.blocktools import COINBASE_MATURITY
+from test_framework.blocktools import regtest_block_reward, REGTEST_BLOCK_REWARD, COINBASE_MATURITY
 from test_framework.descriptors import descsum_create
 from test_framework.messages import (
     COIN,
@@ -70,14 +70,14 @@ class WalletTest(DebitMyDataTestFramework):
         self.generate(self.nodes[0], 1, sync_fun=self.no_op)
 
         balances = self.nodes[0].getbalances()
-        assert_equal(balances["mine"]["immature"], 50)
+        assert_equal(balances["mine"]["immature"], REGTEST_BLOCK_REWARD)
         assert_equal(balances["mine"]["trusted"], 0)
 
         self.sync_all(self.nodes[0:3])
         self.generate(self.nodes[1], COINBASE_MATURITY + 1, sync_fun=lambda: self.sync_all(self.nodes[0:3]))
 
-        assert_equal(self.nodes[0].getbalance(), 50)
-        assert_equal(self.nodes[1].getbalance(), 50)
+        assert_equal(self.nodes[0].getbalance(), REGTEST_BLOCK_REWARD)
+        assert_equal(self.nodes[1].getbalance(), REGTEST_BLOCK_REWARD)
         assert_equal(self.nodes[2].getbalance(), 0)
 
         # Check that only first and second nodes have UTXOs
@@ -91,9 +91,9 @@ class WalletTest(DebitMyDataTestFramework):
         # First, outputs that are unspent both in the chain and in the
         # mempool should appear with or without include_mempool
         txout = self.nodes[0].gettxout(txid=confirmed_txid, n=confirmed_index, include_mempool=False)
-        assert_equal(txout['value'], 50)
+        assert_equal(txout['value'], REGTEST_BLOCK_REWARD)
         txout = self.nodes[0].gettxout(txid=confirmed_txid, n=confirmed_index, include_mempool=True)
-        assert_equal(txout['value'], 50)
+        assert_equal(txout['value'], REGTEST_BLOCK_REWARD)
 
         # Send 21 DMD from 0 to 2 using sendtoaddress call.
         self.nodes[0].sendtoaddress(self.nodes[2].getnewaddress(), 11)
@@ -103,7 +103,7 @@ class WalletTest(DebitMyDataTestFramework):
         # utxo spent in mempool should be visible if you exclude mempool
         # but invisible if you include mempool
         txout = self.nodes[0].gettxout(confirmed_txid, confirmed_index, False)
-        assert_equal(txout['value'], 50)
+        assert_equal(txout['value'], REGTEST_BLOCK_REWARD)
         txout = self.nodes[0].gettxout(confirmed_txid, confirmed_index)  # by default include_mempool=True
         assert txout is None
         txout = self.nodes[0].gettxout(confirmed_txid, confirmed_index, True)
@@ -202,9 +202,10 @@ class WalletTest(DebitMyDataTestFramework):
         # Have node1 generate 100 blocks (so node0 can recover the fee)
         self.generate(self.nodes[1], COINBASE_MATURITY, sync_fun=lambda: self.sync_all(self.nodes[0:3]))
 
-        # node0 should end up with 100 dmd in block rewards plus fees, but
+        # node0 should end up with its two block rewards (blocks 1 and COINBASE_MATURITY + 3) plus fees, but
         # minus the 21 plus fees sent to node2
-        assert_equal(self.nodes[0].getbalance(), 100 - 21)
+        node0_balance = regtest_block_reward(1) + regtest_block_reward(COINBASE_MATURITY + 3) - 21
+        assert_equal(self.nodes[0].getbalance(), node0_balance)
         assert_equal(self.nodes[2].getbalance(), 21)
 
         # Node0 should have two unspent outputs.
@@ -231,7 +232,14 @@ class WalletTest(DebitMyDataTestFramework):
         self.generate(self.nodes[1], 1, sync_fun=lambda: self.sync_all(self.nodes[0:3]))
 
         assert_equal(self.nodes[0].getbalance(), 0)
-        assert_equal(self.nodes[2].getbalance(), 94)
+        node2_balance = 21 + node0_balance - 2 * 3  # less 3 for each fee
+        assert_equal(self.nodes[2].getbalance(), node2_balance)
+
+        # DebitMyData block rewards are smaller than Bitcoin's (35, halved every 150 blocks on regtest):
+        # node1 sends node2 enough for the sends below.
+        self.nodes[1].sendtoaddress(self.nodes[2].getnewaddress(), 50)
+        self.generate(self.nodes[1], 1, sync_fun=lambda: self.sync_all(self.nodes[0:3]))
+        node2_balance += 50
 
         # Verify that a spent output cannot be locked anymore
         spent_0 = {"txid": node0utxos[0]["txid"], "vout": node0utxos[0]["vout"]}
@@ -243,7 +251,7 @@ class WalletTest(DebitMyDataTestFramework):
         fee_rate_sat_vb = fee_per_byte * Decimal(1e8)
         txid = self.nodes[2].sendtoaddress(address, 10, "", "", False, fee_rate=fee_rate_sat_vb)
         self.generate(self.nodes[2], 1, sync_fun=lambda: self.sync_all(self.nodes[0:3]))
-        node_2_bal = self.check_fee_amount(self.nodes[2].getbalance(), Decimal('84'), fee_per_byte, self.get_vsize(self.nodes[2].gettransaction(txid)['hex']))
+        node_2_bal = self.check_fee_amount(self.nodes[2].getbalance(), node2_balance - 10, fee_per_byte, self.get_vsize(self.nodes[2].gettransaction(txid)['hex']))
         assert_equal(self.nodes[0].getbalance(), Decimal('10'))
 
         # Send 10 DMD with subtract fee from amount
@@ -349,9 +357,10 @@ class WalletTest(DebitMyDataTestFramework):
         # 2. hex-changed one output to 0.0
         # 3. sign and send
         # 4. check if recipient (node0) can list the zero value tx
-        usp = self.nodes[1].listunspent(query_options={'minimumAmount': '49.998'})[0]
+        almost_reward = REGTEST_BLOCK_REWARD - Decimal('0.002')  # a whole block reward, less a fee
+        usp = self.nodes[1].listunspent(query_options={'minimumAmount': str(almost_reward)})[0]
         inputs = [{"txid": usp['txid'], "vout": usp['vout']}]
-        outputs = {self.nodes[1].getnewaddress(): 49.998, self.nodes[0].getnewaddress(): 11.11}
+        outputs = {self.nodes[1].getnewaddress(): almost_reward, self.nodes[0].getnewaddress(): 11.11}
 
         raw_tx = self.nodes[1].createrawtransaction(inputs, outputs).replace("c0833842", "00000000")  # replace 11.11 with 0.0 (int32)
         signed_raw_tx = self.nodes[1].signrawtransactionwithwallet(raw_tx)
@@ -528,8 +537,8 @@ class WalletTest(DebitMyDataTestFramework):
 
         # Test getaddressinfo on external address. Note that these addresses are taken from disablewallet.py
         assert_raises_rpc_error(-5, "Invalid or unsupported Base58-encoded address.", self.nodes[0].getaddressinfo, "3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy")
-        address_info = self.nodes[0].getaddressinfo("mneYUmWYsuk7kySiURxCi3AGxrAqZxLgPZ")
-        assert_equal(address_info['address'], "mneYUmWYsuk7kySiURxCi3AGxrAqZxLgPZ")
+        address_info = self.nodes[0].getaddressinfo("TH6oBmoJDcRp932jM8dYQGe61eKSou51Qn")
+        assert_equal(address_info['address'], "TH6oBmoJDcRp932jM8dYQGe61eKSou51Qn")
         assert_equal(address_info["scriptPubKey"], "76a9144e3854046c7bd1594ac904e4793b6a45b36dea0988ac")
         assert not address_info["ismine"]
         assert not address_info["isscript"]
@@ -597,8 +606,8 @@ class WalletTest(DebitMyDataTestFramework):
 
         self.log.info("Testing 'listunspent' outputs the parent descriptor(s) of coins")
         # Create two multisig descriptors, and send a UTxO each.
-        multi_a = descsum_create("wsh(multi(1,tpubD6NzVbkrYhZ4YBNjUo96Jxd1u4XKWgnoc7LsA1jz3Yc2NiDbhtfBhaBtemB73n9V5vtJHwU6FVXwggTbeoJWQ1rzdz8ysDuQkpnaHyvnvzR/*,tpubD6NzVbkrYhZ4YHdDGMAYGaWxMSC1B6tPRTHuU5t3BcfcS3nrF523iFm5waFd1pP3ZvJt4Jr8XmCmsTBNx5suhcSgtzpGjGMASR3tau1hJz4/*))")
-        multi_b = descsum_create("wsh(multi(1,tpubD6NzVbkrYhZ4YHdDGMAYGaWxMSC1B6tPRTHuU5t3BcfcS3nrF523iFm5waFd1pP3ZvJt4Jr8XmCmsTBNx5suhcSgtzpGjGMASR3tau1hJz4/*,tpubD6NzVbkrYhZ4Y2RLiuEzNQkntjmsLpPYDm3LTRBYynUQtDtpzeUKAcb9sYthSFL3YR74cdFgF5mW8yKxv2W2CWuZDFR2dUpE5PF9kbrVXNZ/*))")
+        multi_a = descsum_create("wsh(multi(1,tdmpVzXAgfxGVDu8AGyn2eUJSwgkxvjeL9yu6Z66AsePKiVGLRPh2ZqM9znmjg7emkmzRHKqREaRSx4WZ6Z1FHtVseS7jLv29K1ivbAYm4n9AEnv/*,tdmpVzXAgfxGVDu8AH62WS2KtuJeuP7K1pPzgNS3DBiXNrZKvUjGH71i21ULvxvjHipDymKFzzwoVELBPHKj2bB5Gx2hRbvhSB4AgGkp5MnDSFe4/*))")
+        multi_b = descsum_create("wsh(multi(1,tdmpVzXAgfxGVDu8AH62WS2KtuJeuP7K1pPzgNS3DBiXNrZKvUjGH71i21ULvxvjHipDymKFzzwoVELBPHKj2bB5Gx2hRbvhSB4AgGkp5MnDSFe4/*,tdmpVzXAgfxGVDu8AGppdtaQM18tjvQtsz7VqAjneB3ptej8ivuNFrbAHTqAztuNN9FAyjp4BZGD2wek7YqscZ7hPSwAHvBJC5Gdjuj1LXNWN3GS/*))")
         addr_a = self.nodes[0].deriveaddresses(multi_a, 0)[0]
         addr_b = self.nodes[0].deriveaddresses(multi_b, 0)[0]
         txid_a = self.nodes[0].sendtoaddress(addr_a, 0.01)

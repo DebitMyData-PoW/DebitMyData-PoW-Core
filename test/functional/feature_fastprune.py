@@ -3,7 +3,7 @@
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """Test fastprune mode."""
-from test_framework.test_framework import DebitMyDataTestFramework
+from test_framework.test_framework import DebitMyDataTestFramework, CACHE_HEIGHT
 from test_framework.util import (
     assert_equal
 )
@@ -22,7 +22,7 @@ class FeatureFastpruneTest(DebitMyDataTestFramework):
         annex = b"\x50" + b"\xff" * 0x10000
         tx.wit.vtxinwit[0].scriptWitness.stack.append(annex)
         self.generateblock(self.nodes[0], output="raw(55)", transactions=[tx.serialize().hex()])
-        assert_equal(self.nodes[0].getblockcount(), 201)
+        assert_equal(self.nodes[0].getblockcount(), CACHE_HEIGHT + 2)
 
 
 if __name__ == '__main__':

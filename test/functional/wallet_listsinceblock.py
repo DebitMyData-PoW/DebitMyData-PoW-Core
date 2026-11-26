@@ -419,8 +419,8 @@ class ListSinceBlockTest(DebitMyDataTestFramework):
         self.log.info("Test descriptor lookup by scriptPubKey.")
 
         # Create a watchonly wallet tracking two multisig descriptors.
-        multi_a = descsum_create("wsh(multi(1,tpubD6NzVbkrYhZ4YBNjUo96Jxd1u4XKWgnoc7LsA1jz3Yc2NiDbhtfBhaBtemB73n9V5vtJHwU6FVXwggTbeoJWQ1rzdz8ysDuQkpnaHyvnvzR/*,tpubD6NzVbkrYhZ4YHdDGMAYGaWxMSC1B6tPRTHuU5t3BcfcS3nrF523iFm5waFd1pP3ZvJt4Jr8XmCmsTBNx5suhcSgtzpGjGMASR3tau1hJz4/*))")
-        multi_b = descsum_create("wsh(multi(1,tpubD6NzVbkrYhZ4YHdDGMAYGaWxMSC1B6tPRTHuU5t3BcfcS3nrF523iFm5waFd1pP3ZvJt4Jr8XmCmsTBNx5suhcSgtzpGjGMASR3tau1hJz4/*,tpubD6NzVbkrYhZ4Y2RLiuEzNQkntjmsLpPYDm3LTRBYynUQtDtpzeUKAcb9sYthSFL3YR74cdFgF5mW8yKxv2W2CWuZDFR2dUpE5PF9kbrVXNZ/*))")
+        multi_a = descsum_create("wsh(multi(1,tdmpVzXAgfxGVDu8AGyn2eUJSwgkxvjeL9yu6Z66AsePKiVGLRPh2ZqM9znmjg7emkmzRHKqREaRSx4WZ6Z1FHtVseS7jLv29K1ivbAYm4n9AEnv/*,tdmpVzXAgfxGVDu8AH62WS2KtuJeuP7K1pPzgNS3DBiXNrZKvUjGH71i21ULvxvjHipDymKFzzwoVELBPHKj2bB5Gx2hRbvhSB4AgGkp5MnDSFe4/*))")
+        multi_b = descsum_create("wsh(multi(1,tdmpVzXAgfxGVDu8AH62WS2KtuJeuP7K1pPzgNS3DBiXNrZKvUjGH71i21ULvxvjHipDymKFzzwoVELBPHKj2bB5Gx2hRbvhSB4AgGkp5MnDSFe4/*,tdmpVzXAgfxGVDu8AGppdtaQM18tjvQtsz7VqAjneB3ptej8ivuNFrbAHTqAztuNN9FAyjp4BZGD2wek7YqscZ7hPSwAHvBJC5Gdjuj1LXNWN3GS/*))")
         self.nodes[0].createwallet(wallet_name="wo", disable_private_keys=True)
         wo_wallet = self.nodes[0].get_wallet_rpc("wo")
         wo_wallet.importdescriptors([

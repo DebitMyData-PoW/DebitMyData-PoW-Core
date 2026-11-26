@@ -3,6 +3,7 @@
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
+from test_framework.blocktools import COINBASE_MATURITY
 from test_framework.messages import (
     tx_from_hex,
 )
@@ -29,7 +30,7 @@ class CreateTxWalletTest(DebitMyDataTestFramework):
     def run_test(self):
         self.log.info('Create some old blocks')
         self.nodes[0].setmocktime(TIME_GENESIS_BLOCK)
-        self.generate(self.nodes[0], 200)
+        self.generate(self.nodes[0], COINBASE_MATURITY + 100)
         self.nodes[0].setmocktime(0)
 
         self.test_anti_fee_sniping()
@@ -39,7 +40,7 @@ class CreateTxWalletTest(DebitMyDataTestFramework):
 
     def test_anti_fee_sniping(self):
         self.log.info('Check that we have some (old) blocks and that anti-fee-sniping is disabled')
-        assert_equal(self.nodes[0].getblockchaininfo()['blocks'], 200)
+        assert_equal(self.nodes[0].getblockchaininfo()['blocks'], COINBASE_MATURITY + 100)
         txid = self.nodes[0].sendtoaddress(self.nodes[0].getnewaddress(), 1)
         tx = self.nodes[0].gettransaction(txid=txid, verbose=True)['decoded']
         assert_equal(tx['locktime'], 0)
@@ -48,7 +49,7 @@ class CreateTxWalletTest(DebitMyDataTestFramework):
         self.generate(self.nodes[0], 1)
         txid = self.nodes[0].sendtoaddress(self.nodes[0].getnewaddress(), 1)
         tx = self.nodes[0].gettransaction(txid=txid, verbose=True)['decoded']
-        assert 0 < tx['locktime'] <= 201
+        assert 0 < tx['locktime'] <= COINBASE_MATURITY + 101
 
     def test_tx_size_too_large(self):
         # More than 10kB of outputs, so that we hit -maxtxfee with a high feerate

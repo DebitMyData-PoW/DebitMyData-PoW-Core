@@ -4,6 +4,7 @@
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """Test UTXO set hash value calculation in gettxoutsetinfo."""
 
+from test_framework.blocktools import COINBASE_MATURITY
 from test_framework.messages import (
     CBlock,
     COutPoint,
@@ -27,9 +28,9 @@ class UTXOSetHashTest(DebitMyDataTestFramework):
         mocktime = node.getblockheader(node.getblockhash(0))['time'] + 1
         node.setmocktime(mocktime)
 
-        # Generate 100 blocks and remove the first since we plan to spend its
+        # Generate COINBASE_MATURITY blocks and remove the first since we plan to spend its
         # coinbase
-        block_hashes = self.generate(wallet, 1) + self.generate(node, 99)
+        block_hashes = self.generate(wallet, 1) + self.generate(node, COINBASE_MATURITY - 1)
         blocks = list(map(lambda block: from_hex(CBlock(), node.getblock(block, False)), block_hashes))
         blocks.pop(0)
 
@@ -67,8 +68,8 @@ class UTXOSetHashTest(DebitMyDataTestFramework):
         assert_equal(finalized[::-1].hex(), node_muhash)
 
         self.log.info("Test deterministic UTXO set hash results")
-        assert_equal(node.gettxoutsetinfo()['hash_serialized_3'], "e0b4c80f2880985fdf1adc331ed0735ac207588f986c91c7c05e8cf5fe6780f0")
-        assert_equal(node.gettxoutsetinfo("muhash")['muhash'], "8739b878f23030ef39a5547edc7b57f88d50fdaaf47314ff0524608deb13067e")
+        assert_equal(node.gettxoutsetinfo()['hash_serialized_3'], "2851e52e3181ee5f9c37cadb379312db6fb9e11140868ac8f1460567ebc9a421")
+        assert_equal(node.gettxoutsetinfo("muhash")['muhash'], "cff24efdcf722208f0a4c1228a027db64de8e5c01634a01db022020e95256c72")
 
     def run_test(self):
         self.test_muhash_implementation()

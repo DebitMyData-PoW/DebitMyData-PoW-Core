@@ -55,8 +55,8 @@ class ListDescriptorsTest(DebitMyDataTestFramework):
         assert_equal(descriptor_strings, sorted(descriptor_strings))
 
         self.log.info('Test descriptors with hardened derivations are listed in importable form.')
-        xprv = 'tprv8ZgxMBicQKsPeuVhWwi6wuMQGfPKi9Li5GtX35jVNknACgqe3CY4g5xgkfDDJcmtF7o1QnxWDRYw4H5P26PXq7sbcUkEqeR4fg3Kxp2tigg'
-        xpub_acc = 'tpubDCMVLhErorrAGfApiJSJzEKwqeaf2z3NrkVMxgYQjZLzMjXMBeRw2muGNYbvaekAE8rUFLftyEar4LdrG2wXyyTJQZ26zptmeTEjPTaATts'
+        xprv = 'tdmvVx9jeFmwRTE49VLot22QB8NouXxbNX9AKjSmtf1VAbWziEZ9csfEAYDXk9NhKyycXJ1hAQD9z2LMRegqpMpv9XE9RP5HdE96rB3y5MKWpJja'
+        xpub_acc = 'tdmpVzd9BX3kVV4RG1Ta7sybfcxTtsKhfgH9fojEfgKBkQW1JQQzn3b7uKzV7Pu5bHeb6RXobBydFfoZTUDBVu88uEPi37UuGSciHUnzvAJpYuSL'
         hardened_path = '/84h/1h/0h'
         wallet = node.get_wallet_rpc('w2')
         wallet.importdescriptors([{
@@ -130,14 +130,14 @@ class ListDescriptorsTest(DebitMyDataTestFramework):
         node.createwallet(wallet_name='w5', descriptors=True, disable_private_keys=True)
         wallet = node.get_wallet_rpc('w5')
         wallet.importdescriptors([{
-            'desc': "tr([1dce71b2/48'/1'/0'/2']tpubDEeP3GefjqbaDTTaVAF5JkXWhoFxFDXQ9KuhVrMBViFXXNR2B3Lvme2d2AoyiKfzRFZChq2AGMNbU1qTbkBMfNv7WGVXLt2pnYXY87gXqcs/0/*,and_v(v:pk([c658b283/48'/1'/0'/2']tpubDFL5wzgPBYK5pZ2Kh1T8qrxnp43kjE5CXfguZHHBrZSWpkfASy5rVfj7prh11XdqkC1P3kRwUPBeX7AHN8XBNx8UwiprnFnEm5jyswiRD4p/0/*),older(65535)))#xl20m6md",
+            'desc': "tr([1dce71b2/48'/1'/0'/2']tdmpVzfS5DdAJR3AfxFrseqQRwUfTjUNxtWdh6Jf1DUzXAeuqa3tT2z2u4rcU3XHeRKWvceWKeTyWxvMCstP7EqNiuoArDCNgnfrLctHitvB95mr/0/*,and_v(v:pk([c658b283/48'/1'/0'/2']tdmpVzg7n8MC1rjtBZMRcrgcVUb6jqjAmNXBVUeSDGuvXXW6psS8bJumpntJxrDAfiXUmwaxVzPPJAxAFvyhw1DiYdNPDeei2E3bkbRWAemSVSRK/0/*),older(65535)))#n8n09uv4",
             'timestamp': TIME_GENESIS_BLOCK,
         }])
         expected = {
             'wallet_name': 'w5',
             'descriptors': [
                 {'active': False,
-                 'desc': 'tr([1dce71b2/48h/1h/0h/2h]tpubDEeP3GefjqbaDTTaVAF5JkXWhoFxFDXQ9KuhVrMBViFXXNR2B3Lvme2d2AoyiKfzRFZChq2AGMNbU1qTbkBMfNv7WGVXLt2pnYXY87gXqcs/0/*,and_v(v:pk([c658b283/48h/1h/0h/2h]tpubDFL5wzgPBYK5pZ2Kh1T8qrxnp43kjE5CXfguZHHBrZSWpkfASy5rVfj7prh11XdqkC1P3kRwUPBeX7AHN8XBNx8UwiprnFnEm5jyswiRD4p/0/*),older(65535)))#m4uznndk',
+                 'desc': 'tr([1dce71b2/48h/1h/0h/2h]tdmpVzfS5DdAJR3AfxFrseqQRwUfTjUNxtWdh6Jf1DUzXAeuqa3tT2z2u4rcU3XHeRKWvceWKeTyWxvMCstP7EqNiuoArDCNgnfrLctHitvB95mr/0/*,and_v(v:pk([c658b283/48h/1h/0h/2h]tdmpVzg7n8MC1rjtBZMRcrgcVUb6jqjAmNXBVUeSDGuvXXW6psS8bJumpntJxrDAfiXUmwaxVzPPJAxAFvyhw1DiYdNPDeei2E3bkbRWAemSVSRK/0/*),older(65535)))#e6dsfkv9',
                  'timestamp': TIME_GENESIS_BLOCK,
                  'range': [0, 0],
                  'next': 0,
@@ -153,13 +153,13 @@ class ListDescriptorsTest(DebitMyDataTestFramework):
         expected_descs = {
             descsum_create('tr(' + node.get_deterministic_priv_key().key +
                 ',{pk(03cdabb7f2dce7bfbd8a0b9570c6fd1e712e5d64045e9d6b517b3d5072251dc204)' +
-                ',pk([d34db33f/44h/0h/0h]tpubD6NzVbkrYhZ4WaWSyoBvQwbpLkojyoTZPRsgXELWz3Popb3qkjcJyJUGLnL4qHHoQvao8ESaAstxYSnhyswJ76uZPStJRJCTKvosUCJZL5B/0)})'),
+                ',pk([d34db33f/44h/0h/0h]tdmpVzXAgfxGVDu8AFNuk9UMH3fjmNRvkd6ZrLQczEryrez47sGXGcgJHGX47N8ojYH8jcKXv4sPvsSsZxKLMcy8fMXAJ6NmTs61yAGa4EyJM3se/0)})'),
             descsum_create('wsh(and_v(v:ripemd160(095ff41131e5946f3c85f79e44adbcf8e27e080e),multi(1,' + node.get_deterministic_priv_key().key +
-                ',tpubD6NzVbkrYhZ4WaWSyoBvQwbpLkojyoTZPRsgXELWz3Popb3qkjcJyJUGLnL4qHHoQvao8ESaAstxYSnhyswJ76uZPStJRJCTKvosUCJZL5B/0)))'),
-            descsum_create('tr(03dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659,pk(musig(tprv8ZgxMBicQKsPeNLUGrbv3b7qhUk1LQJZAGMuk9gVuKh9sd4BWGp1eMsehUni6qGb8bjkdwBxCbgNGdh2bYGACK5C5dRTaif9KBKGVnSezxV,tpubD6NzVbkrYhZ4XcACN3PEwNjRpR1g4tZjBVk5pdMR2B6dbd3HYhdGVZNKofAiFZd9okBserZvv58A6tBX4pE64UpXGNTSesfUW7PpW36HuKz)/7/8/*))'),
-            descsum_create('tr(03dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659,pk(musig(tprv8ZgxMBicQKsPeNLUGrbv3b7qhUk1LQJZAGMuk9gVuKh9sd4BWGp1eMsehUni6qGb8bjkdwBxCbgNGdh2bYGACK5C5dRTaif9KBKGVnSezxV/10,tpubD6NzVbkrYhZ4XcACN3PEwNjRpR1g4tZjBVk5pdMR2B6dbd3HYhdGVZNKofAiFZd9okBserZvv58A6tBX4pE64UpXGNTSesfUW7PpW36HuKz/11)/*))'),
-            descsum_create('tr(03dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659,{pk(musig(tpubD6NzVbkrYhZ4Wo2WcFSgSqRD9QWkGxddo6WSqsVBx7uQ8QEtM7WncKDRjhFEexK119NigyCsFygA4b7sAPQxqebyFGAZ9XVV1BtcgNzbCRR,tprv8ZgxMBicQKsPen4PGtDwURYnCtVMDejyE8vVwMGhQWfVqB2FBPdekhTacDW4vmsKTsgC1wsncVqXiZdX2YFGAnKoLXYf42M78fQJFzuDYFN)/12/*),pk(musig(tprv8ZgxMBicQKsPeNLUGrbv3b7qhUk1LQJZAGMuk9gVuKh9sd4BWGp1eMsehUni6qGb8bjkdwBxCbgNGdh2bYGACK5C5dRTaif9KBKGVnSezxV,tpubD6NzVbkrYhZ4XWb6fGPjyhgLxapUhXszv7ehQYrQWDgDX4nYWcNcbgWcM2RhYo9s2mbZcfZJ8t5LzYcr24FK79zVybsw5Qj3Rtqug8jpJMy)/13/*)})'),
-            descsum_create('tr(03dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659,{pk(musig(tpubD6NzVbkrYhZ4Wo2WcFSgSqRD9QWkGxddo6WSqsVBx7uQ8QEtM7WncKDRjhFEexK119NigyCsFygA4b7sAPQxqebyFGAZ9XVV1BtcgNzbCRR,tpubD6NzVbkrYhZ4Wc3i6L6N1Pp7cyVeyMcdLrFGXGDGzCfdCa5F4Zs3EY46N72Ws8QDEUYBVwXfDfda2UKSseSdU1fsBegJBhGCZyxkf28bkQ6)/12/*),pk(musig(tprv8ZgxMBicQKsPeNLUGrbv3b7qhUk1LQJZAGMuk9gVuKh9sd4BWGp1eMsehUni6qGb8bjkdwBxCbgNGdh2bYGACK5C5dRTaif9KBKGVnSezxV,tpubD6NzVbkrYhZ4XWb6fGPjyhgLxapUhXszv7ehQYrQWDgDX4nYWcNcbgWcM2RhYo9s2mbZcfZJ8t5LzYcr24FK79zVybsw5Qj3Rtqug8jpJMy)/13/*)})')
+                ',tdmpVzXAgfxGVDu8AFNuk9UMH3fjmNRvkd6ZrLQczEryrez47sGXGcgJHGX47N8ojYH8jcKXv4sPvsSsZxKLMcy8fMXAJ6NmTs61yAGa4EyJM3se/0)))'),
+            descsum_create('tr(03dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659,pk(musig(tdmvVx9jeFmwRTE49UoeemwHzE4aLxmx49Q8ApSFHN5SB85uhuVNALjW7WVSi6CGpnC7EBVdudMPS1WUrs3TTwGnmtRM1rDxqyDLvpZF1tFist3u,tdmpVzXAgfxGVDu8AGQZVXiYba6sNr68giBg28UVPYFzkh7kweJWiQeKEnmxAq1eNxZU6198zbVXHce6mWkjAhuRTJu5FyJLc6fUzLTA1Gwgaffr)/7/8/*))'),
+            descsum_create('tr(03dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659,pk(musig(tdmvVx9jeFmwRTE49UoeemwHzE4aLxmx49Q8ApSFHN5SB85uhuVNALjW7WVSi6CGpnC7EBVdudMPS1WUrs3TTwGnmtRM1rDxqyDLvpZF1tFist3u/10,tdmpVzXAgfxGVDu8AGQZVXiYba6sNr68giBg28UVPYFzkh7kweJWiQeKEnmxAq1eNxZU6198zbVXHce6mWkjAhuRTJu5FyJLc6fUzLTA1Gwgaffr/11)/*))'),
+            descsum_create('tr(03dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659,{pk(musig(tdmpVzXAgfxGVDu8AFbRomvc35ZZAB5dkvFjvk5FkZW8Xd4ZiB5iKD4CkuXoGm3iuMx9wCYKqdcADxYemUTfWoUcL64rhxC3ibKJzqXeoTENQEk6,tdmvVx9jeFmwRTE49VDNZmxv1eu1HUBhQ2eZatJosZH2NdGt3s3LE1rKkcq2dzvzBc8hxWmaM1N5GRQe2JyPxNGmsrtbd7863SX2te3L3eS2PzkR)/12/*),pk(musig(tdmvVx9jeFmwRTE49UoeemwHzE4aLxmx49Q8ApSFHN5SB85uhuVNALjW7WVSi6CGpnC7EBVdudMPS1WUrs3TTwGnmtRM1rDxqyDLvpZF1tFist3u,tdmpVzXAgfxGVDu8AGJzPpwZ6cRpHzFwVLpzHs6Q18BVkBALXZkFyNZ4atu6TNNuNFnzoEAYgZJWeqT3xQRAVf9SgMaFEgXm6XCYZGEc6Sto1z8j)/13/*)})'),
+            descsum_create('tr(03dff1d77f2a671c5f36183726db2341be58feae1da2deced843240f7b502ba659,{pk(musig(tdmpVzXAgfxGVDu8AFbRomvc35ZZAB5dkvFjvk5FkZW8Xd4ZiB5iKD4CkuXoGm3iuMx9wCYKqdcADxYemUTfWoUcL64rhxC3ibKJzqXeoTENQEk6,tdmpVzXAgfxGVDu8AFQT1G1Fie7x4eecfceivHpzaEtrcf9KwFFYfvWZ1XkdwPTWBa8F9RsVJSaV1vEcBSLs6WjdziRvbtaZTdV5iQKiwRsfKHnB)/12/*),pk(musig(tdmvVx9jeFmwRTE49UoeemwHzE4aLxmx49Q8ApSFHN5SB85uhuVNALjW7WVSi6CGpnC7EBVdudMPS1WUrs3TTwGnmtRM1rDxqyDLvpZF1tFist3u,tdmpVzXAgfxGVDu8AGJzPpwZ6cRpHzFwVLpzHs6Q18BVkBALXZkFyNZ4atu6TNNuNFnzoEAYgZJWeqT3xQRAVf9SgMaFEgXm6XCYZGEc6Sto1z8j)/13/*)})')
         }
 
         descs_to_import = []

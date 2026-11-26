@@ -78,7 +78,7 @@ class BumpFeeTest(DebitMyDataTestFramework):
 
         # fund rbf node with 10 coins of 0.001 dmd (100,000 satoshis)
         self.log.info("Mining blocks...")
-        self.generate(peer_node, 110)
+        self.generate(peer_node, COINBASE_MATURITY + 10)
         for _ in range(25):
             peer_node.sendtoaddress(rbf_node_address, 0.001)
         self.sync_all()
@@ -547,9 +547,9 @@ def test_maxtxfee_fails(self, rbf_node, dest_address):
 
 def test_watchonly_psbt(self, peer_node, rbf_node, dest_address):
     self.log.info('Test that PSBT is returned for bumpfee in watchonly wallets')
-    priv_rec_desc = "wpkh([00000001/84'/1'/0']tprv8ZgxMBicQKsPd7Uf69XL1XwhmjHopUGep8GuEiJDZmbQz6o58LninorQAfcKZWARbtRtfnLcJ5MQ2AtHcQJCCRUcMRvmDUjyEmNUWwx8UbK/0/*)#rweraev0"
+    priv_rec_desc = "wpkh([00000001/84'/1'/0']tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/0/*)#s7upxq7m"
     pub_rec_desc = rbf_node.getdescriptorinfo(priv_rec_desc)["descriptor"]
-    priv_change_desc = "wpkh([00000001/84'/1'/0']tprv8ZgxMBicQKsPd7Uf69XL1XwhmjHopUGep8GuEiJDZmbQz6o58LninorQAfcKZWARbtRtfnLcJ5MQ2AtHcQJCCRUcMRvmDUjyEmNUWwx8UbK/1/*)#j6uzqvuh"
+    priv_change_desc = "wpkh([00000001/84'/1'/0']tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/1/*)#p2eqm4wr"
     pub_change_desc = rbf_node.getdescriptorinfo(priv_change_desc)["descriptor"]
     # Create a wallet with private keys that can sign PSBTs
     rbf_node.createwallet(wallet_name="signer", disable_private_keys=False, blank=True)
@@ -719,7 +719,7 @@ def test_unconfirmed_not_spendable(self, rbf_node, rbf_node_address):
 def test_bumpfee_metadata(self, rbf_node, dest_address):
     self.log.info('Test that bumped txn metadata persists to new txn record')
     assert rbf_node.getbalance() < 49
-    self.generatetoaddress(rbf_node, 101, rbf_node.getnewaddress())
+    self.generatetoaddress(rbf_node, COINBASE_MATURITY + 1, rbf_node.getnewaddress())
     rbfid = rbf_node.sendtoaddress(dest_address, 49, "comment value", "to value")
     bumped_tx = rbf_node.bumpfee(rbfid)
     bumped_wtx = rbf_node.gettransaction(bumped_tx["txid"])

@@ -18,7 +18,7 @@ from test_framework.messages import (
     COIN,
     deser_block_spent_outputs,
 )
-from test_framework.test_framework import DebitMyDataTestFramework
+from test_framework.test_framework import DebitMyDataTestFramework, CACHE_HEIGHT
 from test_framework.util import (
     assert_equal,
     assert_greater_than,
@@ -169,7 +169,7 @@ class RESTTest (DebitMyDataTestFramework):
         response_hash = bin_response[4:36][::-1].hex()
 
         assert_equal(bb_hash, response_hash)  # check if getutxo's chaintip during calculation was fine
-        assert_equal(chain_height, 201)  # chain height must be 201 (pre-mined chain [200] + generated block [1])
+        assert_equal(chain_height, CACHE_HEIGHT + 2)  # the pre-mined chain, its extra block and the generated one
 
         self.log.info("Test the /getutxos URI with and without /checkmempool")
         # Create a transaction, check that it's found with /checkmempool, but
@@ -301,7 +301,7 @@ class RESTTest (DebitMyDataTestFramework):
         # See if we can get 5 headers in one response
         self.generate(self.nodes[1], 5)
         expected_filter = {
-            'basic block filter index': {'synced': True, 'best_block_height': 208},
+            'basic block filter index': {'synced': True, 'best_block_height': CACHE_HEIGHT + 9},
         }
         self.wait_until(lambda: self.nodes[0].getindexinfo() == expected_filter)
         json_obj = self.test_rest_request(f"/headers/{bb_hash}", query_params={"count": 5})

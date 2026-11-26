@@ -8,7 +8,7 @@ from test_framework.messages import (
     CMerkleBlock,
     from_hex,
 )
-from test_framework.test_framework import DebitMyDataTestFramework
+from test_framework.test_framework import DebitMyDataTestFramework, CACHE_HEIGHT
 from test_framework.util import (
     assert_equal,
     assert_raises_rpc_error,
@@ -29,7 +29,7 @@ class MerkleBlockTest(DebitMyDataTestFramework):
         miniwallet = MiniWallet(self.nodes[0])
 
         chain_height = self.nodes[1].getblockcount()
-        assert_equal(chain_height, 200)
+        assert_equal(chain_height, CACHE_HEIGHT + 1)
 
         txid1 = miniwallet.send_self_transfer(from_node=self.nodes[0])['txid']
         txid2 = miniwallet.send_self_transfer(from_node=self.nodes[0])['txid']

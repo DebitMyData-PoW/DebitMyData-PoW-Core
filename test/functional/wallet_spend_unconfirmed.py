@@ -5,6 +5,7 @@
 
 from decimal import Decimal, getcontext
 
+from test_framework.blocktools import COINBASE_MATURITY
 from test_framework.test_framework import DebitMyDataTestFramework
 from test_framework.util import (
     assert_greater_than_or_equal,
@@ -467,7 +468,7 @@ class UnconfirmedInputTest(DebitMyDataTestFramework):
         self.log.info("Starting UnconfirmedInputTest!")
         self.target_fee_rate = 30
         self.def_wallet  = self.nodes[0].get_wallet_rpc(self.default_wallet_name)
-        self.generate(self.nodes[0], 110)
+        self.generate(self.nodes[0], COINBASE_MATURITY + 10)
 
         self.test_target_feerate_confirmed()
 

@@ -6,7 +6,7 @@
 import concurrent.futures
 import os
 from test_framework.authproxy import JSONRPCException
-from test_framework.test_framework import DebitMyDataTestFramework
+from test_framework.test_framework import DebitMyDataTestFramework, CACHE_HEIGHT
 from test_framework.test_node import TestNode
 from test_framework.util import (
     assert_equal,
@@ -84,7 +84,7 @@ class FeatureIndexPruneTest(DebitMyDataTestFramework):
         stats_nodes = [self.nodes[1], self.nodes[2]]
 
         self.log.info("check if we can access blockfilters and coinstats when pruning is enabled but no blocks are actually pruned")
-        self.sync_index(height=200)
+        self.sync_index(height=CACHE_HEIGHT + 1)
         tip = self.nodes[0].getbestblockhash()
         for node in filter_nodes:
             assert_greater_than(len(node.getblockfilter(tip)['filter']), 0)

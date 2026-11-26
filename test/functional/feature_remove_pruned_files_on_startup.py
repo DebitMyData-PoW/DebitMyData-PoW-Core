@@ -5,7 +5,7 @@
 """Tests around pruning rev and blk files on startup."""
 
 import platform
-from test_framework.test_framework import DebitMyDataTestFramework
+from test_framework.test_framework import DebitMyDataTestFramework, CACHE_HEIGHT
 from test_framework.util import assert_equal
 
 
@@ -25,7 +25,7 @@ class FeatureRemovePrunedFilesOnStartupTest(DebitMyDataTestFramework):
         rev0 = self.nodes[0].blocks_path / "rev00000.dat"
         blk1 = self.nodes[0].blocks_path / "blk00001.dat"
         rev1 = self.nodes[0].blocks_path / "rev00001.dat"
-        self.mine_batches(800)
+        self.mine_batches(1000 - (CACHE_HEIGHT + 1))  # up to height 1000, whatever the cached chain's height
 
         self.log.info("Open some files to check that this may delay deletion")
         fd1 = open(blk0, "rb")

@@ -11,25 +11,25 @@ We build a chain that includes an invalid signature for one of the transactions:
 
     0:        genesis block
     1:        block 1 with coinbase transaction output.
-    2-101:    bury that block with 100 blocks so the coinbase transaction
-              output can be spent
-    102:      a block containing a transaction spending the coinbase
+    2-251:    bury that block with COINBASE_MATURITY (250) blocks so the
+              coinbase transaction output can be spent
+    252:      a block containing a transaction spending the coinbase
               transaction output. The transaction has an invalid signature.
-    103-2202: bury the bad block with just over two weeks' worth of blocks
-              (2100 blocks)
+    253-8400: bury the bad block with just over two weeks' worth of blocks
+              (8148 blocks of 2.5 minutes)
 
 Start a few nodes:
 
-    - node0 has no -assumevalid parameter. Try to sync to block 2202. It will
-      reject block 102 and only sync as far as block 101
-    - node1 has -assumevalid set to the hash of block 102. Try to sync to
-      block 2202. node1 will sync all the way to block 2202.
-    - node2 has -assumevalid set to the hash of block 102. Try to sync to
-      block 200. node2 will reject block 102 since it's assumed valid, but it
+    - node0 has no -assumevalid parameter. Try to sync to block 8400. It will
+      reject block 252 and only sync as far as block 251
+    - node1 has -assumevalid set to the hash of block 252. Try to sync to
+      block 8400. node1 will sync all the way to block 8400.
+    - node2 has -assumevalid set to the hash of block 252. Try to sync to
+      block 350. node2 will reject block 252 since it's assumed valid, but it
       isn't buried by at least two weeks' work.
-    - node3 has -assumevalid set to the hash of block 102. Feed a longer
+    - node3 has -assumevalid set to the hash of block 252. Feed a longer
       competing headers-only branch so block #1 is not on the best header chain.
-    - node4 has -assumevalid set to the hash of block 102. Submit an alternative
+    - node4 has -assumevalid set to the hash of block 252. Submit an alternative
       block #1 that is not part of the assumevalid chain.
     - node5 starts with no -assumevalid parameter. Reindex to hit
       "assumevalid hash not in headers" and "below minimum chainwork".
@@ -37,6 +37,7 @@ Start a few nodes:
 
 from test_framework.blocktools import (
     COINBASE_MATURITY,
+    REGTEST_BLOCK_REWARD,
     create_block,
     create_coinbase,
 )
@@ -58,12 +59,21 @@ from test_framework.test_framework import DebitMyDataTestFramework
 from test_framework.util import assert_equal
 from test_framework.wallet_util import generate_keypair
 
+# The block with the invalid signature: right after its coinbase input matures.
+INVALID_HEIGHT = COINBASE_MATURITY + 2
+# How deep it is buried: just over two weeks of blocks at the regtest spacing of 2.5 minutes.
+BURY_DEPTH = 14 * 24 * 60 * 60 // 150 + 84
+# Headers sent to node2 and node5: more than the invalid block, far less than two weeks.
+SHORT_HEADERS = INVALID_HEIGHT + 98
+
 
 class BaseNode(P2PInterface):
     def send_header_for_blocks(self, new_blocks):
-        headers_message = msg_headers()
-        headers_message.headers = [CBlockHeader(b) for b in new_blocks]
-        self.send_without_ping(headers_message)
+        # At most 2000 headers per message.
+        for i in range(0, len(new_blocks), 2000):
+            headers_message = msg_headers()
+            headers_message.headers = [CBlockHeader(b) for b in new_blocks[i:i + 2000]]
+            self.send_without_ping(headers_message)
 
 
 class AssumeValidTest(DebitMyDataTestFramework):
@@ -100,8 +110,8 @@ class AssumeValidTest(DebitMyDataTestFramework):
         self.tip = block.hash_int
         height += 1
 
-        # Bury the block 100 deep so the coinbase output is spendable
-        for _ in range(100):
+        # Bury the block COINBASE_MATURITY deep so the coinbase output is spendable
+        for _ in range(COINBASE_MATURITY):
             block = create_block(self.tip, create_coinbase(height), self.block_time)
             block.solve()
             self.blocks.append(block)
@@ -112,18 +122,18 @@ class AssumeValidTest(DebitMyDataTestFramework):
         # Create a transaction spending the coinbase output with an invalid (null) signature
         tx = CTransaction()
         tx.vin.append(CTxIn(COutPoint(self.block1.vtx[0].txid_int, 0), scriptSig=b""))
-        tx.vout.append(CTxOut(49 * 100000000, CScript([OP_TRUE])))
+        tx.vout.append(CTxOut((REGTEST_BLOCK_REWARD - 1) * 100000000, CScript([OP_TRUE])))
 
-        block102 = create_block(self.tip, create_coinbase(height), self.block_time, txlist=[tx])
+        invalid_block = create_block(self.tip, create_coinbase(height), self.block_time, txlist=[tx])
         self.block_time += 1
-        block102.solve()
-        self.blocks.append(block102)
-        self.tip = block102.hash_int
+        invalid_block.solve()
+        self.blocks.append(invalid_block)
+        self.tip = invalid_block.hash_int
         self.block_time += 1
         height += 1
 
-        # Bury the assumed valid block 2100 deep
-        for _ in range(2100):
+        # Bury the assumed valid block two weeks deep
+        for _ in range(BURY_DEPTH):
             block = create_block(self.tip, create_coinbase(height), self.block_time)
             block.solve()
             self.blocks.append(block)
@@ -132,17 +142,16 @@ class AssumeValidTest(DebitMyDataTestFramework):
             height += 1
         block_1_hash = self.blocks[0].hash_hex
 
-        self.start_node(1, extra_args=[f"-assumevalid={block102.hash_hex}"])
-        self.start_node(2, extra_args=[f"-assumevalid={block102.hash_hex}"])
-        self.start_node(3, extra_args=[f"-assumevalid={block102.hash_hex}"])
-        self.start_node(4, extra_args=[f"-assumevalid={block102.hash_hex}"])
+        self.start_node(1, extra_args=[f"-assumevalid={invalid_block.hash_hex}"])
+        self.start_node(2, extra_args=[f"-assumevalid={invalid_block.hash_hex}"])
+        self.start_node(3, extra_args=[f"-assumevalid={invalid_block.hash_hex}"])
+        self.start_node(4, extra_args=[f"-assumevalid={invalid_block.hash_hex}"])
         self.start_node(5)
 
         # nodes[0]
-        self.log.info("Send blocks to node0. Block 102 will be rejected.")
+        self.log.info(f"Send blocks to node0. Block {INVALID_HEIGHT} will be rejected.")
         p2p0 = self.nodes[0].add_p2p_connection(BaseNode())
-        p2p0.send_header_for_blocks(self.blocks[0:2000])
-        p2p0.send_header_for_blocks(self.blocks[2000:])
+        p2p0.send_header_for_blocks(self.blocks)
         with self.nodes[0].assert_debug_log(expected_msgs=[
             f"Enabling script verification at block #1 ({block_1_hash}): assumevalid=0 (always verify).",
         ]):
@@ -150,7 +159,7 @@ class AssumeValidTest(DebitMyDataTestFramework):
         with self.nodes[0].assert_debug_log(expected_msgs=[
             "Block validation error: block-script-verify-flag-failed",
         ]):
-            for i in range(1, 103):
+            for i in range(1, INVALID_HEIGHT + 1):
                 p2p0.send_without_ping(msg_block(self.blocks[i]))
             p2p0.wait_for_disconnect()
             assert_equal(self.nodes[0].getblockcount(), COINBASE_MATURITY + 1)
@@ -159,25 +168,24 @@ class AssumeValidTest(DebitMyDataTestFramework):
         # nodes[1]
         self.log.info("Send all blocks to node1. All blocks will be accepted.")
         p2p1 = self.nodes[1].add_p2p_connection(BaseNode())
-        p2p1.send_header_for_blocks(self.blocks[0:2000])
-        p2p1.send_header_for_blocks(self.blocks[2000:])
+        p2p1.send_header_for_blocks(self.blocks)
         with self.nodes[1].assert_debug_log(expected_msgs=[
             f"Disabling script verification at block #1 ({self.blocks[0].hash_hex}).",
         ]):
             p2p1.send_and_ping(msg_block(self.blocks[0]))
         with self.nodes[1].assert_debug_log(expected_msgs=[
-            f"Enabling script verification at block #103 ({self.blocks[102].hash_hex}): block height above assumevalid height.",
+            f"Enabling script verification at block #{INVALID_HEIGHT + 1} ({self.blocks[INVALID_HEIGHT].hash_hex}): block height above assumevalid height.",
         ]):
-            for i in range(1, 2202):
+            for i in range(1, len(self.blocks)):
                 p2p1.send_without_ping(msg_block(self.blocks[i]))
-            # Syncing 2200 blocks can take a while on slow systems. Give it plenty of time to sync.
-            p2p1.sync_with_ping(timeout=960)
-            assert_equal(self.nodes[1].getblockcount(), 2202)
+            # Syncing 8400 blocks can take a while on slow systems. Give it plenty of time to sync.
+            p2p1.sync_with_ping(timeout=3600)
+            assert_equal(self.nodes[1].getblockcount(), len(self.blocks))
 
         # nodes[2]
-        self.log.info("Send blocks to node2. Block 102 will be rejected.")
+        self.log.info(f"Send blocks to node2. Block {INVALID_HEIGHT} will be rejected.")
         p2p2 = self.nodes[2].add_p2p_connection(BaseNode())
-        p2p2.send_header_for_blocks(self.blocks[0:200])
+        p2p2.send_header_for_blocks(self.blocks[0:SHORT_HEADERS])
         with self.nodes[2].assert_debug_log(expected_msgs=[
             f"Enabling script verification at block #1 ({block_1_hash}): block too recent relative to best header.",
         ]):
@@ -185,11 +193,11 @@ class AssumeValidTest(DebitMyDataTestFramework):
         with self.nodes[2].assert_debug_log(expected_msgs=[
             "Block validation error: block-script-verify-flag-failed",
         ]):
-            for i in range(1, 103):
+            for i in range(1, INVALID_HEIGHT + 1):
                 p2p2.send_without_ping(msg_block(self.blocks[i]))
             p2p2.wait_for_disconnect()
             assert_equal(self.nodes[2].getblockcount(), COINBASE_MATURITY + 1)
-            assert_equal(next(filter(lambda x: x["hash"] == self.blocks[199].hash_hex, self.nodes[2].getchaintips()))["status"], "invalid")
+            assert_equal(next(filter(lambda x: x["hash"] == self.blocks[SHORT_HEADERS - 1].hash_hex, self.nodes[2].getchaintips()))["status"], "invalid")
 
         # nodes[3]
         self.log.info("Send two header chains, and a block not in the best header chain to node3.")
@@ -197,14 +205,15 @@ class AssumeValidTest(DebitMyDataTestFramework):
         tip_block = self.nodes[3].getblock(best_hash)
         second_chain_tip, second_chain_time, second_chain_height = int(best_hash, 16), tip_block["time"] + 1, tip_block["height"] + 1
         second_chain = []
-        for _ in range(150):
+        # Longer than the assumevalid chain sent below.
+        for _ in range(INVALID_HEIGHT + 48):
             block = create_block(second_chain_tip, create_coinbase(second_chain_height), second_chain_time)
             block.solve()
             second_chain.append(block)
             second_chain_tip, second_chain_time, second_chain_height = block.hash_int, second_chain_time + 1, second_chain_height + 1
         p2p3 = self.nodes[3].add_p2p_connection(BaseNode())
         p2p3.send_header_for_blocks(second_chain)
-        p2p3.send_header_for_blocks(self.blocks[0:103])
+        p2p3.send_header_for_blocks(self.blocks[0:INVALID_HEIGHT + 1])
         with self.nodes[3].assert_debug_log(expected_msgs=[
             f"Enabling script verification at block #1 ({block_1_hash}): block not in best header chain.",
         ]):
@@ -218,7 +227,7 @@ class AssumeValidTest(DebitMyDataTestFramework):
         alt1 = create_block(int(genesis_hash, 16), create_coinbase(1), genesis_time + 2)
         alt1.solve()
         p2p4 = self.nodes[4].add_p2p_connection(BaseNode())
-        p2p4.send_header_for_blocks(self.blocks[0:103])
+        p2p4.send_header_for_blocks(self.blocks[0:INVALID_HEIGHT + 1])
         with self.nodes[4].assert_debug_log(expected_msgs=[
             f"Enabling script verification at block #1 ({alt1.hash_hex}): block not in assumevalid chain.",
         ]):
@@ -228,7 +237,7 @@ class AssumeValidTest(DebitMyDataTestFramework):
         # nodes[5]
         self.log.info("Reindex to hit specific assumevalid gates (no races with header downloads/chainwork during startup).")
         p2p5 = self.nodes[5].add_p2p_connection(BaseNode())
-        p2p5.send_header_for_blocks(self.blocks[0:200])
+        p2p5.send_header_for_blocks(self.blocks[0:SHORT_HEADERS])
         p2p5.send_without_ping(msg_block(self.blocks[0]))
         self.wait_until(lambda: self.nodes[5].getblockcount() == 1)
         with self.nodes[5].assert_debug_log(expected_msgs=[
@@ -239,7 +248,7 @@ class AssumeValidTest(DebitMyDataTestFramework):
         with self.nodes[5].assert_debug_log(expected_msgs=[
             f"Enabling script verification at block #1 ({block_1_hash}): best header chainwork below minimumchainwork.",
         ]):
-            self.restart_node(5, extra_args=["-reindex-chainstate", f"-assumevalid={block102.hash_hex}", "-minimumchainwork=0xffff"])
+            self.restart_node(5, extra_args=["-reindex-chainstate", f"-assumevalid={invalid_block.hash_hex}", "-minimumchainwork=0xffff"])
             assert_equal(self.nodes[5].getblockcount(), 1)
 
 

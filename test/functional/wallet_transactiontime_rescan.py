@@ -8,7 +8,7 @@
 import time
 
 from test_framework.blocktools import COINBASE_MATURITY
-from test_framework.test_framework import DebitMyDataTestFramework
+from test_framework.test_framework import DebitMyDataTestFramework, CACHE_HEIGHT
 from test_framework.util import (
     assert_equal,
     assert_raises_rpc_error,
@@ -71,12 +71,13 @@ class TransactionTimeRescanTest(DebitMyDataTestFramework):
         self.log.info('Start transactions')
 
         # check blockcount
-        assert_equal(minernode.getblockcount(), 200)
+        assert_equal(minernode.getblockcount(), CACHE_HEIGHT + 1)
 
         # generate some dmd to create transactions and check blockcount
-        initial_mine = COINBASE_MATURITY + 1
+        # Two coinbases mature: after two halvings of the regtest reward, each one is only 8.75
+        initial_mine = COINBASE_MATURITY + 2
         self.generatetoaddress(minernode, initial_mine, m1)
-        assert_equal(minernode.getblockcount(), initial_mine + 200)
+        assert_equal(minernode.getblockcount(), initial_mine + CACHE_HEIGHT + 1)
 
         # synchronize nodes and time
         self.sync_all()
@@ -87,7 +88,7 @@ class TransactionTimeRescanTest(DebitMyDataTestFramework):
 
         # generate blocks and check blockcount
         self.generatetoaddress(minernode, COINBASE_MATURITY, m1)
-        assert_equal(minernode.getblockcount(), initial_mine + 300)
+        assert_equal(minernode.getblockcount(), initial_mine + CACHE_HEIGHT + 1 + COINBASE_MATURITY)
 
         # synchronize nodes and time
         self.sync_all()
@@ -98,7 +99,7 @@ class TransactionTimeRescanTest(DebitMyDataTestFramework):
 
         # generate blocks and check blockcount
         self.generatetoaddress(minernode, COINBASE_MATURITY, m1)
-        assert_equal(minernode.getblockcount(), initial_mine + 400)
+        assert_equal(minernode.getblockcount(), initial_mine + CACHE_HEIGHT + 1 + 2 * COINBASE_MATURITY)
 
         # synchronize nodes and time
         self.sync_all()
@@ -109,7 +110,7 @@ class TransactionTimeRescanTest(DebitMyDataTestFramework):
 
         # generate more blocks and check blockcount
         self.generatetoaddress(minernode, COINBASE_MATURITY, m1)
-        assert_equal(minernode.getblockcount(), initial_mine + 500)
+        assert_equal(minernode.getblockcount(), initial_mine + CACHE_HEIGHT + 1 + 3 * COINBASE_MATURITY)
 
         self.log.info('Check user\'s final balance and transaction count')
         assert_equal(wo_wallet.getbalance(), 16)

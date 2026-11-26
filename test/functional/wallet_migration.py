@@ -33,6 +33,7 @@ from test_framework.wallet_util import (
     get_generate_key,
     generate_keypair,
 )
+from test_framework.blocktools import COINBASE_MATURITY
 
 BTREE_MAGIC = 0x053162
 
@@ -1664,7 +1665,7 @@ class WalletMigrationTest(DebitMyDataTestFramework):
         self.master_node = self.nodes[0]
         self.old_node = self.nodes[1]
 
-        self.generate(self.master_node, 101)
+        self.generate(self.master_node, COINBASE_MATURITY + 1)
 
         # TODO: Test the actual records in the wallet for these tests too. The behavior may be correct, but the data written may not be what we actually want
         self.test_basic()

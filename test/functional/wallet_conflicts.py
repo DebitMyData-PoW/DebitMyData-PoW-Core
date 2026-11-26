@@ -9,7 +9,7 @@ Test that wallet correctly tracks transactions that have been conflicted by bloc
 
 from decimal import Decimal
 
-from test_framework.test_framework import DebitMyDataTestFramework
+from test_framework.test_framework import DebitMyDataTestFramework, CACHE_HEIGHT
 from test_framework.util import (
         assert_equal,
 )
@@ -131,7 +131,7 @@ class TxConflicts(DebitMyDataTestFramework):
         self.sync_blocks()
         former_conflicted = self.nodes[0].gettransaction(txid_AB_parent)
         assert_equal(former_conflicted["confirmations"], 1)
-        assert_equal(former_conflicted["blockheight"], 217)
+        assert_equal(former_conflicted["blockheight"], CACHE_HEIGHT + 18)
 
     def test_mempool_conflict(self):
         self.nodes[0].createwallet("alice")

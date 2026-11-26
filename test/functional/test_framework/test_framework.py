@@ -20,7 +20,8 @@ import sys
 import tempfile
 import time
 
-from .address import create_deterministic_address_bcrt1_p2tr_op_true
+from .address import ADDRESS_BCRT1_UNSPENDABLE, create_deterministic_address_bcrt1_p2tr_op_true
+from .blocktools import COINBASE_MATURITY
 from .authproxy import JSONRPCException
 from . import coverage
 from .messages import CAddress
@@ -53,6 +54,11 @@ TEST_EXIT_FAILED = 1
 TEST_EXIT_SKIPPED = 77
 
 TMPDIR_PREFIX = "debitmydata_func_test_"
+
+
+# The cached chain: 100 blocks whose coins are mature, then COINBASE_MATURITY - 1 more (199 blocks
+# with Bitcoin's maturity of 100, 349 with DebitMyData's 250).
+CACHE_HEIGHT = COINBASE_MATURITY + 99
 
 
 class SkipTest(Exception):
@@ -387,7 +393,7 @@ class DebitMyDataTestFramework(metaclass=DebitMyDataTestMetaClass):
             self.import_deterministic_coinbase_privkeys()
         if not self.setup_clean_chain:
             for n in self.nodes:
-                assert_equal(n.getblockchaininfo()["blocks"], 199)
+                assert_equal(n.getblockchaininfo()["blocks"], CACHE_HEIGHT)
             # To ensure that all nodes are out of IBD, the most recent block
             # must have a timestamp not too old (see IsInitialBlockDownload()).
             self.log.debug('Generate a block with current time')
@@ -396,7 +402,7 @@ class DebitMyDataTestFramework(metaclass=DebitMyDataTestMetaClass):
             for n in self.nodes:
                 n.submitblock(block)
                 chain_info = n.getblockchaininfo()
-                assert_equal(chain_info["blocks"], 200)
+                assert_equal(chain_info["blocks"], CACHE_HEIGHT + 1)
                 assert_equal(chain_info["initialblockdownload"], False)
 
     def import_deterministic_coinbase_privkeys(self):
@@ -888,7 +894,7 @@ class DebitMyDataTestFramework(metaclass=DebitMyDataTestMetaClass):
     def _initialize_chain(self):
         """Initialize a pre-mined blockchain for use by the test.
 
-        Create a cache of a 199-block-long chain
+        Create a cache of a CACHE_HEIGHT-block-long chain
         Afterward, create num_nodes copies from the cache."""
 
         CACHE_NODE_ID = 0  # Use node 0 to create the cache for all other nodes
@@ -923,8 +929,10 @@ class DebitMyDataTestFramework(metaclass=DebitMyDataTestMetaClass):
             # Set a time in the past, so that blocks don't end up in the future
             cache_node.setmocktime(cache_node.getblockheader(cache_node.getbestblockhash())['time'])
 
-            # Create a 199-block-long chain; each of the 3 first nodes
-            # gets 25 mature blocks and 25 immature.
+            # Create a CACHE_HEIGHT-block-long chain; each of the 3 first nodes
+            # gets 25 mature blocks and 25 immature. With a coinbase maturity above 100, blocks to
+            # an unspendable address follow them, so that the same blocks are mature, and each
+            # block mined next matures the following one, as with a maturity of 100.
             # The 4th address gets 25 mature and only 24 immature blocks so that the very last
             # block in the cache does not age too much (have an old tip age).
             # This is needed so that we are out of IBD when the test starts,
@@ -937,8 +945,10 @@ class DebitMyDataTestFramework(metaclass=DebitMyDataTestMetaClass):
                     nblocks=25 if i != 7 else 24,
                     address=gen_addresses[i % len(gen_addresses)],
                 )
+            if COINBASE_MATURITY > 100:
+                self.generatetoaddress(cache_node, nblocks=COINBASE_MATURITY - 100, address=ADDRESS_BCRT1_UNSPENDABLE)
 
-            assert_equal(cache_node.getblockchaininfo()["blocks"], 199)
+            assert_equal(cache_node.getblockchaininfo()["blocks"], CACHE_HEIGHT)
 
             # Shut it down, and clean up cache directories:
             self.stop_nodes()

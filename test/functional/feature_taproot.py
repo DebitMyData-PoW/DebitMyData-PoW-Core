@@ -1651,7 +1651,10 @@ class TaprootTest(DebitMyDataTestFramework):
         self.log.info("  - Done")
 
     def gen_test_vectors(self):
-        """Run a scenario that corresponds (and optionally produces) to BIP341 test vectors."""
+        """Run a scenario that corresponds (and optionally produces) to BIP341 test vectors.
+
+        The regtest block reward is 35 DMD, not 50, so all amounts are 70% of those in BIP341's
+        vectors: the transactions, signatures and hashes differ from BIP341's accordingly."""
 
         self.log.info("Unit test scenario...")
 
@@ -1660,9 +1663,9 @@ class TaprootTest(DebitMyDataTestFramework):
         coinbase = CTransaction()
         coinbase.version = 1
         coinbase.vin = [CTxIn(COutPoint(0, 0xffffffff), CScript([OP_1, OP_1]), SEQUENCE_FINAL)]
-        coinbase.vout = [CTxOut(5000000000, CScript([OP_1]))]
+        coinbase.vout = [CTxOut(3500000000, CScript([OP_1]))]
         coinbase.nLockTime = 0
-        assert coinbase.txid_hex == "f60c73405d499a956d3162e3483c395526ef78286458a4cb17b125aa92e49b20"
+        assert coinbase.txid_hex == "0d94cfa6078a3b0f019bf3c6806de9bf13812244ca86758337255ae9e30859b6"
         # Mine it
         block = create_block(hashprev=int(self.nodes[0].getbestblockhash(), 16), coinbase=coinbase)
         block.solve()
@@ -1744,9 +1747,9 @@ class TaprootTest(DebitMyDataTestFramework):
         # come from distinct txids).
         txn = []
         lasttxid = coinbase.txid_int
-        amount = 5000000000
+        amount = 3500000000
         for i, spk in enumerate(old_spks + tap_spks):
-            val = 42000000 * (i + 7)
+            val = 29400000 * (i + 7)
             tx = CTransaction()
             tx.version = 1
             tx.vin = [CTxIn(COutPoint(lasttxid, i & 1), CScript([]), SEQUENCE_FINAL)]
@@ -1813,8 +1816,8 @@ class TaprootTest(DebitMyDataTestFramework):
         for i, spk in enumerate(input_spks):
             tx.vin.append(CTxIn(spend_info[spk]['prevout'], CScript(), sequences[i]))
             inputs.append(spend_info[spk]['utxo'])
-        tx.vout.append(CTxOut(1000000000, old_spks[1]))
-        tx.vout.append(CTxOut(3410000000, pubs[98]))
+        tx.vout.append(CTxOut(700000000, old_spks[1]))
+        tx.vout.append(CTxOut(2387000000, pubs[98]))
         tx.nLockTime = 500000000
         precomputed = {
             "hashAmounts": BIP341_sha_amounts(inputs),
@@ -1871,7 +1874,7 @@ class TaprootTest(DebitMyDataTestFramework):
         aux = tx_test.setdefault("auxiliary", {})
         aux['fullySignedTx'] = tx.serialize().hex()
         keypath_tests.append(tx_test)
-        assert_equal(hashlib.sha256(tx.serialize()).hexdigest(), "24bab662cb55a7f3bae29b559f651674c62bcc1cd442d44715c0133939107b38")
+        assert_equal(hashlib.sha256(tx.serialize()).hexdigest(), "f16e052594a4849726c8d8b422073fb5709dd121990eac6f668f2e759bf5804f")
         # Mine the spending transaction
         self.block_submit(self.nodes[0], [tx], "Spending txn", None, sigops_weight=10000, accept=True, witness=True)
 

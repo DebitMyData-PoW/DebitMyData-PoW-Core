@@ -8,6 +8,7 @@ import itertools
 import json
 import os
 
+from test_framework.blocktools import COINBASE_MATURITY
 from test_framework.address import address_to_scriptpubkey
 from test_framework.descriptors import descsum_create
 from test_framework.key import ECPubKey
@@ -42,7 +43,7 @@ class RpcCreateMultiSigTest(DebitMyDataTestFramework):
         self.wallet = MiniWallet(test_node=node0)
 
         self.log.info('Generating blocks ...')
-        self.generate(self.wallet, 149)
+        self.generate(self.wallet, COINBASE_MATURITY + 49)
 
         self.create_keys(21)  # max number of allowed keys + 1
         m_of_n = [(2, 3), (3, 3), (2, 5), (3, 5), (10, 15), (15, 15)]

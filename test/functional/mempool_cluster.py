@@ -6,6 +6,7 @@
 
 from decimal import Decimal
 
+from test_framework.blocktools import COINBASE_MATURITY
 from test_framework.mempool_util import (
     DEFAULT_CLUSTER_LIMIT,
     DEFAULT_CLUSTER_SIZE_LIMIT_KVB,
@@ -390,7 +391,7 @@ class MempoolClusterTest(DebitMyDataTestFramework):
     def run_test(self):
         node = self.nodes[0]
         self.wallet = MiniWallet(node)
-        self.generate(self.wallet, 400)
+        self.generate(self.wallet, COINBASE_MATURITY + 300)
 
         self.test_getmempoolcluster()
 

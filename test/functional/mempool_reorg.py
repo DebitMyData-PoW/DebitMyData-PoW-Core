@@ -19,10 +19,11 @@ from test_framework.p2p import (
     P2PTxInvStore,
     p2p_lock,
 )
-from test_framework.test_framework import DebitMyDataTestFramework
+from test_framework.test_framework import DebitMyDataTestFramework, CACHE_HEIGHT
 from test_framework.util import assert_equal, assert_raises_rpc_error
 from test_framework.wallet import MiniWallet
 from test_framework.blocktools import (
+    COINBASE_MATURITY,
     create_empty_fork,
 )
 
@@ -129,8 +130,8 @@ class MempoolCoinbaseTest(DebitMyDataTestFramework):
         now = int(time.time())
         self.nodes[0].setmocktime(now)
 
-        # Start with a 200 block chain
-        assert_equal(self.nodes[0].getblockcount(), 200)
+        # Start with the cached chain
+        assert_equal(self.nodes[0].getblockcount(), CACHE_HEIGHT + 1)
 
         self.log.info("Add 4 coinbase utxos to the miniwallet")
         # Block 76 contains the first spendable coinbase txs.
@@ -230,7 +231,7 @@ class MempoolCoinbaseTest(DebitMyDataTestFramework):
             parent_utxo = tx["new_utxo"]
 
         self.log.info("Use invalidateblock to re-org back and make all those coinbase spends immature/invalid")
-        b = self.nodes[0].getblockhash(first_block + 100)
+        b = self.nodes[0].getblockhash(first_block + COINBASE_MATURITY)
 
         # Use invalidateblock to go backwards in MTP time.
         # invalidateblock actually moves MTP backwards, making timelock_tx_id valid again.

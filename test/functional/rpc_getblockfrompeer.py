@@ -15,7 +15,7 @@ from test_framework.p2p import (
     P2P_SERVICES,
     P2PInterface,
 )
-from test_framework.test_framework import DebitMyDataTestFramework
+from test_framework.test_framework import DebitMyDataTestFramework, CACHE_HEIGHT
 from test_framework.util import (
     assert_equal,
     assert_raises_rpc_error,
@@ -44,11 +44,11 @@ class GetBlockFromPeerTest(DebitMyDataTestFramework):
     def run_test(self):
         self.log.info("Mine 4 blocks on Node 0")
         self.generate(self.nodes[0], 4, sync_fun=self.no_op)
-        assert_equal(self.nodes[0].getblockcount(), 204)
+        assert_equal(self.nodes[0].getblockcount(), CACHE_HEIGHT + 5)
 
         self.log.info("Mine competing 3 blocks on Node 1")
         self.generate(self.nodes[1], 3, sync_fun=self.no_op)
-        assert_equal(self.nodes[1].getblockcount(), 203)
+        assert_equal(self.nodes[1].getblockcount(), CACHE_HEIGHT + 4)
         short_tip = self.nodes[1].getbestblockhash()
 
         self.log.info("Connect nodes to sync headers")
@@ -127,8 +127,8 @@ class GetBlockFromPeerTest(DebitMyDataTestFramework):
         # We need to generate more blocks to be able to prune
         self.generate(self.nodes[0], 400, sync_fun=self.no_op)
         self.sync_blocks([self.nodes[0], pruned_node])
-        pruneheight = pruned_node.pruneblockchain(300)
-        assert_equal(pruneheight, 248)
+        pruneheight = pruned_node.pruneblockchain(CACHE_HEIGHT + 101)
+        assert_equal(pruneheight, CACHE_HEIGHT)
         # Ensure the block is actually pruned
         pruned_block = self.nodes[0].getblockhash(2)
         assert_raises_rpc_error(-1, "Block not available (pruned data)", pruned_node.getblock, pruned_block)
@@ -145,14 +145,14 @@ class GetBlockFromPeerTest(DebitMyDataTestFramework):
         self.generate(self.nodes[0], 250, sync_fun=self.no_op)
         self.sync_blocks([self.nodes[0], pruned_node])
         pruneheight += 251
-        assert_equal(pruned_node.pruneblockchain(700), pruneheight)
-        assert_equal(pruned_node.getblock(pruned_block)["hash"], "196ee3a1a6db2353965081c48ef8e6b031cb2115d084bec6fec937e91a2c6277")
+        assert_equal(pruned_node.pruneblockchain(CACHE_HEIGHT + 501), pruneheight)
+        assert_equal(pruned_node.getblock(pruned_block)["hash"], pruned_block)
 
         self.log.info("Fetched block can be pruned again when prune height exceeds the height of the tip at the time when the block was fetched")
         self.generate(self.nodes[0], 250, sync_fun=self.no_op)
         self.sync_blocks([self.nodes[0], pruned_node])
         pruneheight += 250
-        assert_equal(pruned_node.pruneblockchain(1000), pruneheight)
+        assert_equal(pruned_node.pruneblockchain(CACHE_HEIGHT + 801), pruneheight)
         assert_raises_rpc_error(-1, "Block not available (pruned data)", pruned_node.getblock, pruned_block)
 
 

@@ -14,6 +14,7 @@ if uploadtarget has been reached.
 from collections import defaultdict
 import time
 
+from test_framework.blocktools import COINBASE_MATURITY
 from test_framework.messages import (
     CInv,
     MSG_BLOCK,
@@ -70,7 +71,7 @@ class MaxUploadTest(DebitMyDataTestFramework):
 
         # Generate some old blocks
         self.wallet = MiniWallet(self.nodes[0])
-        self.generate(self.wallet, 130)
+        self.generate(self.wallet, COINBASE_MATURITY + 30)
 
         # p2p_conns[0] will only request old blocks
         # p2p_conns[1] will only request new blocks

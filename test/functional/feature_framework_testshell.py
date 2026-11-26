@@ -5,7 +5,6 @@
 """Tests for the `TestShell` submodule."""
 
 from contextlib import redirect_stdout
-from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 
@@ -22,6 +21,7 @@ def run_testshell_doc_example(functional_tests_dir):
     sys.path.insert(0, functional_tests_dir)
     from test_framework.test_shell import TestShell
     from test_framework.util import assert_equal
+    from test_framework.blocktools import COINBASE_MATURITY, REGTEST_BLOCK_REWARD
 
     test = TestShell().setup(num_nodes=2, setup_clean_chain=True)
     try:
@@ -36,11 +36,11 @@ def run_testshell_doc_example(functional_tests_dir):
             res = test.nodes[0].createwallet('default')
             assert_equal(res, {'name': 'default'})
             address = test.nodes[0].getnewaddress()
-            res = test.generatetoaddress(test.nodes[0], 101, address)
-            assert_equal(len(res), 101)
+            res = test.generatetoaddress(test.nodes[0], COINBASE_MATURITY + 1, address)
+            assert_equal(len(res), COINBASE_MATURITY + 1)
             test.sync_blocks()
-            assert_equal(test.nodes[1].getblockchaininfo()["blocks"], 101)
-            assert_equal(test.nodes[0].getbalance(), Decimal('50.0'))
+            assert_equal(test.nodes[1].getblockchaininfo()["blocks"], COINBASE_MATURITY + 1)
+            assert_equal(test.nodes[0].getbalance(), REGTEST_BLOCK_REWARD)
             test.nodes[0].log.info("Successfully mined regtest chain!")
     finally:
         test.shutdown()

@@ -15,6 +15,7 @@ from test_framework.util import (
     assert_equal,
     assert_raises_rpc_error,
 )
+from test_framework.blocktools import COINBASE_MATURITY
 
 
 class WalletMiniscriptDecayingMultisigDescriptorPSBTTest(DebitMyDataTestFramework):
@@ -59,7 +60,7 @@ class WalletMiniscriptDecayingMultisigDescriptorPSBTTest(DebitMyDataTestFramewor
         self.M = 4  # starts as 4-of-4
         self.N = 4
 
-        self.locktimes = [104, 106, 108]
+        self.locktimes = [COINBASE_MATURITY + 4, COINBASE_MATURITY + 6, COINBASE_MATURITY + 8]
         assert_equal(len(self.locktimes), self.N - 1)
 
         self.name = f"{self.M}_of_{self.N}_decaying_multisig"
@@ -74,7 +75,7 @@ class WalletMiniscriptDecayingMultisigDescriptorPSBTTest(DebitMyDataTestFramewor
 
         self.log.info("Get a mature utxo to send to the multisig...")
         coordinator_wallet = self.node.get_wallet_rpc(self.node.createwallet(wallet_name="coordinator")["name"])
-        self.generatetoaddress(self.node, 101, coordinator_wallet.getnewaddress())
+        self.generatetoaddress(self.node, COINBASE_MATURITY + 1, coordinator_wallet.getnewaddress())
 
         self.log.info("Send funds to the multisig's receiving address...")
         deposit_amount = 6.15

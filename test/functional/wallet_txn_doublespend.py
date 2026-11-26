@@ -5,6 +5,7 @@
 """Test the wallet accounts properly when there is a double-spend conflict."""
 from decimal import Decimal
 
+from test_framework.blocktools import REGTEST_BLOCK_REWARD
 from test_framework.test_framework import DebitMyDataTestFramework
 from test_framework.util import (
     assert_equal,
@@ -35,8 +36,8 @@ class TxnMallTest(DebitMyDataTestFramework):
         return self.nodes[0].sendrawtransaction(tx['hex'])
 
     def run_test(self):
-        # All nodes should start with 1,250 DMD:
-        starting_balance = 1250
+        # All nodes should start with 25 mature block rewards:
+        starting_balance = 25 * REGTEST_BLOCK_REWARD
 
         # All nodes should be out of IBD.
         # If the nodes are not all out of IBD, that can interfere with
@@ -50,7 +51,8 @@ class TxnMallTest(DebitMyDataTestFramework):
 
         # Assign coins to foo and bar addresses:
         node0_address_foo = self.nodes[0].getnewaddress()
-        fund_foo_utxo = self.create_outpoints(self.nodes[0], outputs=[{node0_address_foo: 1219}])[0]
+        foo_amount = starting_balance - 31  # 1219 of Bitcoin's 1250
+        fund_foo_utxo = self.create_outpoints(self.nodes[0], outputs=[{node0_address_foo: foo_amount}])[0]
         fund_foo_tx = self.nodes[0].gettransaction(fund_foo_utxo['txid'])
         self.nodes[0].lockunspent(False, [fund_foo_utxo])
 
@@ -64,14 +66,15 @@ class TxnMallTest(DebitMyDataTestFramework):
         # Coins are sent to node1_address
         node1_address = self.nodes[1].getnewaddress()
 
-        # First: use raw transaction API to send 1240 DMD to node1_address,
+        # First: use raw transaction API to send all but 8 DMD of foo and bar to node1_address,
         # but don't broadcast:
         doublespend_fee = Decimal('-.02')
         inputs = [fund_foo_utxo, fund_bar_utxo]
         change_address = self.nodes[0].getnewaddress()
         outputs = {}
-        outputs[node1_address] = 1240
-        outputs[change_address] = 1248 - 1240 + doublespend_fee
+        doublespend_amount = foo_amount + 29 - 8
+        outputs[node1_address] = doublespend_amount
+        outputs[change_address] = foo_amount + 29 - doublespend_amount + doublespend_fee
         rawtx = self.nodes[0].createrawtransaction(inputs, outputs)
         doublespend = self.nodes[0].signrawtransactionwithwallet(rawtx)
         assert_equal(doublespend["complete"], True)
@@ -87,11 +90,11 @@ class TxnMallTest(DebitMyDataTestFramework):
         tx1 = self.nodes[0].gettransaction(txid1)
         tx2 = self.nodes[0].gettransaction(txid2)
 
-        # Node0's balance should be starting balance, plus 50DMD for another
+        # Node0's balance should be starting balance, plus a block reward for another
         # matured block, minus 40, minus 20, and minus transaction fees:
         expected = starting_balance + fund_foo_tx["fee"] + fund_bar_tx["fee"]
         if self.options.mine_block:
-            expected += 50
+            expected += REGTEST_BLOCK_REWARD
         expected += tx1["amount"] + tx1["fee"]
         expected += tx2["amount"] + tx2["fee"]
         assert_equal(self.nodes[0].getbalance(), expected)
@@ -126,13 +129,13 @@ class TxnMallTest(DebitMyDataTestFramework):
         assert_equal(tx2["confirmations"], -2)
 
         # Node0's total balance should be starting balance, plus 100DMD for
-        # two more matured blocks, minus 1240 for the double-spend, plus fees (which are
+        # two more matured blocks, minus the double-spend, plus fees (which are
         # negative):
-        expected = starting_balance + 100 - 1240 + fund_foo_tx["fee"] + fund_bar_tx["fee"] + doublespend_fee
+        expected = starting_balance + 2 * REGTEST_BLOCK_REWARD - doublespend_amount + fund_foo_tx["fee"] + fund_bar_tx["fee"] + doublespend_fee
         assert_equal(self.nodes[0].getbalance(), expected)
 
-        # Node1's balance should be its initial balance (1250 for 25 block rewards) plus the doublespend:
-        assert_equal(self.nodes[1].getbalance(), 1250 + 1240)
+        # Node1's balance should be its initial balance (25 block rewards) plus the doublespend:
+        assert_equal(self.nodes[1].getbalance(), starting_balance + doublespend_amount)
 
 
 if __name__ == '__main__':

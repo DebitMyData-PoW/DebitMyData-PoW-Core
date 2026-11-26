@@ -8,8 +8,8 @@ from copy import deepcopy
 from decimal import Decimal
 import math
 
-from test_framework.test_framework import DebitMyDataTestFramework
-from test_framework.blocktools import MAX_STANDARD_TX_WEIGHT
+from test_framework.test_framework import DebitMyDataTestFramework, CACHE_HEIGHT
+from test_framework.blocktools import MAX_STANDARD_TX_WEIGHT, REGTEST_BLOCK_REWARD
 from test_framework.mempool_util import (
     DEFAULT_MIN_RELAY_TX_FEE,
     DEFAULT_INCREMENTAL_RELAY_FEE,
@@ -84,9 +84,9 @@ class MempoolAcceptanceTest(DebitMyDataTestFramework):
 
         assert_equal(node.getmempoolinfo()['permitbaremultisig'], False)
 
-        self.log.info('Start with empty mempool, and 200 blocks')
+        self.log.info('Start with empty mempool, and the cached chain')
         self.mempool_size = 0
-        assert_equal(node.getblockcount(), 200)
+        assert_equal(node.getblockcount(), CACHE_HEIGHT + 1)
         assert_equal(node.getmempoolinfo()['size'], self.mempool_size)
 
         self.log.info("Check default settings")
@@ -104,7 +104,7 @@ class MempoolAcceptanceTest(DebitMyDataTestFramework):
         tx = self.wallet.create_self_transfer()['tx']  # Pick a random coin(base) to spend
         tx.vout.append(deepcopy(tx.vout[0]))
         tx.vout[0].nValue = int(0.3 * COIN)
-        tx.vout[1].nValue = int(49 * COIN)
+        tx.vout[1].nValue = int((REGTEST_BLOCK_REWARD - 1) * COIN)
         raw_tx_in_block = tx.serialize().hex()
         txid_in_block = self.wallet.sendrawtransaction(from_node=node, tx_hex=raw_tx_in_block)
         self.generate(node, 1)
@@ -149,7 +149,7 @@ class MempoolAcceptanceTest(DebitMyDataTestFramework):
         tx.vout[0].nValue = int(output_amount * COIN)
         raw_tx_final = tx.serialize().hex()
         tx = tx_from_hex(raw_tx_final)
-        fee_expected = Decimal('50.0') - output_amount
+        fee_expected = REGTEST_BLOCK_REWARD - output_amount
         self.check_mempool_result(
             result_expected=[{'txid': tx.txid_hex, 'allowed': True, 'vsize': tx.get_vsize(), 'fees': {'base': fee_expected}}],
             rawtxs=[tx.serialize().hex()],

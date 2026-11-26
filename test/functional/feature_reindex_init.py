@@ -4,7 +4,7 @@
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """Test reindex works on init after a db load failure"""
 
-from test_framework.test_framework import DebitMyDataTestFramework
+from test_framework.test_framework import DebitMyDataTestFramework, CACHE_HEIGHT
 from test_framework.util import assert_equal
 import os
 import shutil
@@ -27,7 +27,7 @@ class ReindexInitTest(DebitMyDataTestFramework):
 
         self.log.info("Allowing the reindex should work fine")
         self.start_node(0, extra_args=["-test=reindex_after_failure_noninteractive_yes"])
-        assert_equal(node.getblockcount(), 200)
+        assert_equal(node.getblockcount(), CACHE_HEIGHT + 1)
 
 
 if __name__ == "__main__":

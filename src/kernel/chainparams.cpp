@@ -98,7 +98,7 @@ public:
         consensus.enforce_BIP94 = false;
         consensus.fPowNoRetargeting = false;
         consensus.mandatory_block_height = 70159;
-        consensus.mandatory_block_hash = uint256::FromHex("00000000000004b1c66c5c86b9af015e2c8c972a3e6c22b6fb3b0c799388db2a").value();
+        consensus.mandatory_block_hash = uint256{"00000000000004b1c66c5c86b9af015e2c8c972a3e6c22b6fb3b0c799388db2a"};
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].bit = 28;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nStartTime = Consensus::BIP9Deployment::NEVER_ACTIVE;
         consensus.vDeployments[Consensus::DEPLOYMENT_TESTDUMMY].nTimeout = Consensus::BIP9Deployment::NO_TIMEOUT;

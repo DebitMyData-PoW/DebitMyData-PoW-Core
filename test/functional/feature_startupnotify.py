@@ -3,7 +3,7 @@
 # Distributed under the MIT software license, see the accompanying
 # file COPYING or http://www.opensource.org/licenses/mit-license.php.
 """Test -startupnotify."""
-from test_framework.test_framework import DebitMyDataTestFramework
+from test_framework.test_framework import DebitMyDataTestFramework, CACHE_HEIGHT
 from test_framework.util import (
     assert_equal,
 )
@@ -35,7 +35,7 @@ class StartupNotifyTest(DebitMyDataTestFramework):
         assert_equal(get_count(), 1)
 
         self.log.info("Test node is fully started")
-        assert_equal(self.nodes[0].getblockcount(), 200)
+        assert_equal(self.nodes[0].getblockcount(), CACHE_HEIGHT + 1)
 
 
 if __name__ == '__main__':
