@@ -95,14 +95,12 @@ class ReorgsRestoreTest(DebitMyDataTestFramework):
         node = self.nodes[0]
         # Receive coinbase reward on a new wallet
         node.createwallet(wallet_name="reorg_crash", load_on_startup=True)
+        wallet = node.get_wallet_rpc("reorg_crash")
+        self.generatetoaddress(node, 1, wallet.getnewaddress(), sync_fun=self.no_op)
 
-        # DebitMyData flushes the chainstate on the first new tip after a startup (the mandatory
-        # anchor watcher), so the invalidation below must not be that first new tip: restart, then
-        # mine. That flush stores the block in the node and the wallet, as a restart after it would.
+        # Restart to ensure node and wallet are flushed
         self.restart_node(0)
         wallet = node.get_wallet_rpc("reorg_crash")
-        with node.assert_debug_log(["MandatoryAnchorWatcher: correct chain connected"]):
-            self.generatetoaddress(node, 1, wallet.getnewaddress(), sync_fun=self.no_op)
         assert_greater_than(wallet.getbalances()["mine"]["immature"], 0)
 
         # Disconnect tip and sync wallet state

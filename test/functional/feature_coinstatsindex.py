@@ -332,11 +332,6 @@ class CoinStatsIndexTest(DebitMyDataTestFramework):
 
         self.log.info("Test index with an unclean restart after a reorg")
         self.restart_node(1, extra_args=self.extra_args[1])
-        # DebitMyData flushes the chainstate on the first new tip after a startup (the mandatory
-        # anchor watcher), and the index commits then: mine that block before noting the height.
-        with index_node.assert_debug_log(["MandatoryAnchorWatcher: correct chain connected"]):
-            self.generate(index_node, 1, sync_fun=self.no_op)
-        self.sync_index_node()
         committed_height = index_node.getblockcount()
         self.generate(index_node, 2, sync_fun=self.no_op)
         self.sync_index_node()

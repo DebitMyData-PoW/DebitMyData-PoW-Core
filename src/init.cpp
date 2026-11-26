@@ -1425,22 +1425,24 @@ static ChainstateLoadResult InitAndLoadChainstate(
 };
 
 
-static void EnforceMandatoryAnchor(ChainstateManager& chainman)
+// Returns true when the active chain diverged from the anchor and the correct chain is not
+// connected yet: the MandatoryAnchorWatcher is then needed for when it connects.
+static bool EnforceMandatoryAnchor(ChainstateManager& chainman)
 {
     const Consensus::Params& params = chainman.GetConsensus();
-    if (!params.mandatory_block_height) return; // unset on this network: no-op
+    if (!params.mandatory_block_height) return false; // unset on this network: no-op
 
     CBlockIndex* bad{nullptr};
     {
         LOCK(chainman.GetMutex());
         const CChain& active = chainman.ActiveChain();
-        if (active.Height() < *params.mandatory_block_height) return;
+        if (active.Height() < *params.mandatory_block_height) return false;
         CBlockIndex* candidate = active[*params.mandatory_block_height];
         if (candidate && candidate->GetBlockHash() != *params.mandatory_block_hash) {
             bad = candidate;
         }
     }
-    if (!bad) return;
+    if (!bad) return false;
 
     LogWarning("Active chain diverges from mandatory anchor at height %d "
                "(have %s, expected %s) — invalidating and rewinding for "
@@ -1503,6 +1505,10 @@ static void EnforceMandatoryAnchor(ChainstateManager& chainman)
         LogError("EnforceMandatoryAnchor: failed to invalidate/rewind "
                  "chain: %s\n", state.ToString());
     }
+
+    LOCK(chainman.GetMutex());
+    const CBlockIndex* anchor{chainman.ActiveChain()[*params.mandatory_block_height]};
+    return !anchor || anchor->GetBlockHash() != *params.mandatory_block_hash;
 }
 
 // One-shot subscriber that watches for the correct chain to connect after
@@ -2206,12 +2212,12 @@ bool AppInitMain(NodeContext& node, interfaces::BlockAndHeaderTipInfo* tip_info)
         return true;
     }
 
-    // Enforce the post-fork mandatory chain anchor (height 70684) before
+    // Enforce the post-fork mandatory chain anchor (height 70159 on mainnet) before
     // this node opens any P2P connections. If the locally loaded chainstate
     // diverges from the known-good chain at that height, invalidate the bad
     // block and rewind so ActivateBestChain (triggered below by peer activity)
     // can re-sync the correct fork instead of extending the wrong one.
-    EnforceMandatoryAnchor(chainman);
+    const bool watch_mandatory_anchor{EnforceMandatoryAnchor(chainman)};
 
     // ********************************************************* Step 12: start node
 
@@ -2422,11 +2428,13 @@ bool AppInitMain(NodeContext& node, interfaces::BlockAndHeaderTipInfo* tip_info)
         }
     }
 
-    // Register the one-shot watcher only if mandatory anchor is configured.
+    // Register the one-shot watcher only if EnforceMandatoryAnchor rewound the
+    // chain and the correct chain is still to connect (not at every start: it
+    // would flush the chainstate at the first new tip of every run).
     // Uses shared_ptr so the object stays alive until the queued unregister
     // executes, avoiding a use-after-free inside the callback queue.
     std::shared_ptr<MandatoryAnchorWatcher> anchor_watcher;
-    if (chainman.GetConsensus().mandatory_block_height) {
+    if (watch_mandatory_anchor) {
         anchor_watcher = std::make_shared<MandatoryAnchorWatcher>(
             chainman, *Assert(node.validation_signals));
         Assert(node.validation_signals)->RegisterSharedValidationInterface(anchor_watcher);
