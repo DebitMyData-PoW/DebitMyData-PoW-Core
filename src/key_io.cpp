@@ -89,8 +89,14 @@ CTxDestination DecodeDestination(const std::string& str, const CChainParams& par
 
     // Note this will be false if it is a valid Bech32 address for a different network
     bool is_bech32 = (ToLower(str.substr(0, params.Bech32HRP().size())) == params.Bech32HRP());
+    // Base58 addresses can begin with the Bech32 prefix too: on mainnet ("dm"), P2PKH addresses
+    // starting with "DM" and P2SH addresses starting with "Dm"; on the test networks ("td"), those
+    // starting with "TD" and "Td". A string that decodes as Base58Check is not taken as Bech32 (a
+    // Bech32 address is too long for it).
+    const bool is_base58{DecodeBase58Check(str, data, 21)};
+    if (is_base58) is_bech32 = false;
 
-    if (!is_bech32 && DecodeBase58Check(str, data, 21)) {
+    if (!is_bech32 && is_base58) {
         // base58-encoded DebitMyData addresses.
         // Public-key-hash-addresses have version 0 (or 111 testnet).
         // The data vector contains RIPEMD160(SHA256(pubkey)), where pubkey is the serialized public key.

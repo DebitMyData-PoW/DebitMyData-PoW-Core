@@ -171,6 +171,15 @@ VALID_DATA = [
         "dm1pfeesmf5wva",
         "51024e73",
     ),
+    # Base58 addresses that begin with the Bech32 prefix ("dm"), in either case
+    (
+        "DMYzdx177M7r9sTMDWstfrn1H7HiH5XrJM",
+        "76a914b40711a88c7039756fb8a73827eabe2c0fe5a03488ac",
+    ),
+    (
+        "DmdhCvyMi8Xj1CyYw9Gaze2JjtMqsPWDbJ",
+        "a914bc2d9ddc9857e53598677dbea82a2583879e89ce87",
+    ),
 ]
 
 
