@@ -69,8 +69,15 @@ std::optional<ConfigError> InitConfig(ArgsManager& args, SettingsAbortFn setting
         if (!fs::exists(config_path)) {
             FILE* configFile = fsbridge::fopen(config_path, "a");
             if (configFile != nullptr) {
+                // The seeds are for the main network only, in its [main] section: the test
+                // networks reject network-specific settings outside their own section.
                 const std::string strHeader =
                     "# DebitMyData PoW (DMD) config file:\n"
+                    "\n"
+                    "# Settings for every network go here, above [main].\n"
+                    "\n"
+                    "[main]\n"
+                    "# Main network only (the test networks ignore this section):\n"
                     "\n"
                     "# Dnsseeds:\n"
                     "seednode=dnsseed.debitmydata.network\n"
