@@ -10,9 +10,9 @@ Test the difficulty adjustment, and the mining RPCs that show it, which regtest 
 
 DebitMyData's mainnet adjusts the difficulty every 8 blocks (20 minutes of 2.5-minute blocks)
 until LWMAHeight (120), then at every block with LWMA, a weighted average of the last 60 blocks.
-This test computes each block's nBits itself, as src/pow.cpp does, and builds an alternate
-mainnet chain of 259 blocks with them: every block being accepted shows the node requires the
-same. The blocks' timestamps follow a plan:
+This test computes each block's nBits itself, as src/pow.cpp does but with Python's unlimited
+integers, and builds an alternate mainnet chain of 303 blocks with them: every block being
+accepted shows the node requires the same. The blocks' timestamps follow a plan:
 
 - blocks 1-119, 3 minutes apart: the legacy adjustment raises the genesis block's nBits to the
   minimum difficulty (powLimit) at block 8, and keeps it there.
@@ -21,6 +21,12 @@ same. The blocks' timestamps follow a plan:
   timestamp before its parent's, which counts as 1 second.
 - blocks 220-259, 5 minutes apart: the difficulty goes back down to its minimum. Block 225 comes
   50 minutes after its parent, which counts as 6 x 2.5 minutes only.
+- blocks 260-302, 10 minutes apart (block 302: 15 minutes): at the minimum difficulty, LWMA's
+  256-bit product (average target x weighted solve times) goes past 2^256 for block 303. Before
+  LWMAFixHeight (far above this chain), the node keeps the arithmetic of every earlier version:
+  the product wraps around, and block 303 must have a higher difficulty, not the minimum. That
+  keeps the existing chain valid. (From LWMAFixHeight on, the answer is the minimum difficulty:
+  the unit tests in src/test/lwma_tests.cpp check that side.)
 
 The chain's timestamps and nonces are in data/mainnet_alt.json. --gen-test-data mines it again
 with the CPU (about 300 million hashes: a few minutes).
@@ -57,7 +63,9 @@ LWMA_WINDOW = 60
 HALVING_INTERVAL = 300000
 
 COINBASE_SCRIPT_PUBKEY = "51"  # OP_TRUE
-CHAIN_LENGTH = 259
+LOW_POINT = 259  # back to the minimum difficulty
+OVERFLOW_HEIGHT = 303
+CHAIN_LENGTH = OVERFLOW_HEIGHT
 OUT_OF_ORDER_HEIGHT = 200
 LONG_GAP_HEIGHT = 225
 
@@ -75,8 +83,10 @@ def compact_from_target(target):
 POW_LIMIT_BITS = compact_from_target(POW_LIMIT)
 
 
-def lwma_next_bits(times, bits, height, *, cap_solvetime=True, keep_order=True):
-    """LwmaCalculateNextWorkRequired: the nBits of the block after `height`."""
+def lwma_next_bits(times, bits, height, *, cap_solvetime=True, keep_order=True, overflow_fix=False):
+    """LwmaCalculateNextWorkRequired: the nBits of the block after `height`.
+
+    Before LWMAFixHeight (overflow_fix=False), a product past 2^256 wraps around, as in C++."""
     n = min(LWMA_WINDOW, height)
     k = n * (n + 1) * POW_TARGET_SPACING // 2
     previous = times[height - n]
@@ -91,8 +101,23 @@ def lwma_next_bits(times, bits, height, *, cap_solvetime=True, keep_order=True):
         previous = this
         weighted_solvetimes += solvetime * weight
         sum_target += transition if i < LWMA_HEIGHT and transition is not None else uint256_from_compact(bits[i])
-    next_target = sum_target // n * weighted_solvetimes // k
-    return compact_from_target(min(next_target, POW_LIMIT))
+    product = sum_target // n * weighted_solvetimes
+    if product >= 2**256 and overflow_fix:
+        return POW_LIMIT_BITS
+    return compact_from_target(min(product % 2**256 // k, POW_LIMIT))
+
+
+def lwma_product(times, bits, height):
+    """The 256-bit product of LWMA for the block after `height`, with unlimited integers."""
+    n = LWMA_WINDOW
+    previous = times[height - n]
+    sum_target = weighted_solvetimes = 0
+    for weight, i in enumerate(range(height - n + 1, height + 1), start=1):
+        this = max(times[i], previous + 1)
+        weighted_solvetimes += min(6 * POW_TARGET_SPACING, this - previous) * weight
+        previous = this
+        sum_target += uint256_from_compact(bits[i])
+    return sum_target // n * weighted_solvetimes
 
 
 def next_bits(times, bits, height, **kwargs):
@@ -115,8 +140,10 @@ def planned_times(genesis_time):
             step = 150
         elif height < 220:
             step = -30 if height == OUT_OF_ORDER_HEIGHT else 60
-        else:
+        elif height <= LOW_POINT:
             step = 3000 if height == LONG_GAP_HEIGHT else 300
+        else:
+            step = 900 if height == OVERFLOW_HEIGHT - 1 else 600
         times.append(times[-1] + step)
     return times
 
@@ -154,6 +181,12 @@ class MiningMainnetTest(DebitMyDataTestFramework):
         )
 
     def mine(self, node, height, prev_hash, time, bits, nonce=None):
+        block = self.make_block(height, prev_hash, time, bits, nonce)
+        assert_equal(node.submitblock(block.serialize(with_witness=False).hex()), None)
+        assert_equal(node.getbestblockhash(), block.hash_hex)
+        return block
+
+    def make_block(self, height, prev_hash, time, bits, nonce=None):
         block = CBlock()
         block.nVersion = 0x20000000
         block.hashPrevBlock = int(prev_hash, 16)
@@ -162,8 +195,6 @@ class MiningMainnetTest(DebitMyDataTestFramework):
         block.vtx = [create_coinbase(height, script_pubkey=bytes.fromhex(COINBASE_SCRIPT_PUBKEY), halving_period=HALVING_INTERVAL)]
         block.hashMerkleRoot = block.calc_merkle_root()
         block.nNonce = grind(block) if nonce is None else nonce
-        assert_equal(node.submitblock(block.serialize(with_witness=False).hex()), None)
-        assert_equal(node.getbestblockhash(), block.hash_hex)
         return block
 
     def run_test(self):
@@ -179,6 +210,7 @@ class MiningMainnetTest(DebitMyDataTestFramework):
         if self.options.gen_test_data:
             self.log.info("Mine the alternative mainnet blocks (a few minutes)")
             nonces = []
+            min_difficulty_nonce = None
         else:
             self.log.info("Load the alternative mainnet blocks")
             with open(path) as f:
@@ -186,6 +218,7 @@ class MiningMainnetTest(DebitMyDataTestFramework):
             assert_equal(data['timestamps'], times[1:])
             nonces = data['nonces']
             assert_equal(len(nonces), CHAIN_LENGTH)
+            min_difficulty_nonce = data['min_difficulty_nonce']
 
         self.log.info("Every block's nBits, as computed here, is the one the node requires")
         prev_hash = genesis['hash']
@@ -194,7 +227,18 @@ class MiningMainnetTest(DebitMyDataTestFramework):
             info = node.getmininginfo()
             assert_equal(info['next']['height'], height)
             assert_equal(info['next']['bits'], nbits_str(required))
+            algorithm = "LwmaCalculateNextWorkRequired" if height >= LWMA_HEIGHT else "CalculateNextWorkRequired"
+            assert_equal(node.getdifficultyalgorithm()['current_algorithm'], algorithm)
             bits.append(required)
+            if height == OVERFLOW_HEIGHT:
+                self.log.info("Before LWMAFixHeight, the overflow's difficulty is required: not the minimum")
+                assert_greater_than(lwma_product(times, bits, height - 1), 2**256 - 1)
+                assert_not_equal(required, POW_LIMIT_BITS)
+                assert_equal(next_bits(times, bits, height - 1, overflow_fix=True), POW_LIMIT_BITS)
+                block = self.make_block(height, prev_hash, times[height], POW_LIMIT_BITS, min_difficulty_nonce)
+                min_difficulty_nonce = block.nNonce
+                assert_equal(node.submitblock(block.serialize(with_witness=False).hex()), 'bad-diffbits')
+                assert_equal(node.getblockcount(), height - 1)
             if self.options.gen_test_data:
                 nonces.append(self.mine(node, height, prev_hash, times[height], required).nNonce)
             else:
@@ -204,7 +248,7 @@ class MiningMainnetTest(DebitMyDataTestFramework):
 
         if self.options.gen_test_data:
             with open(path, 'w') as f:
-                json.dump({'timestamps': times[1:], 'nonces': nonces}, f, indent=0)
+                json.dump({'timestamps': times[1:], 'nonces': nonces, 'min_difficulty_nonce': min_difficulty_nonce}, f, indent=0)
                 f.write('\n')
             self.log.info(f"Wrote {path}")
 
@@ -235,21 +279,22 @@ class MiningMainnetTest(DebitMyDataTestFramework):
         self.log.info("LWMA: slower blocks lower the difficulty back to its minimum")
         for height in range(222, 245):
             assert_greater_than(target(height), target(height - 1))
-        assert_equal(bits[CHAIN_LENGTH], POW_LIMIT_BITS)
+        for height in range(246, OVERFLOW_HEIGHT):
+            assert_equal(bits[height], POW_LIMIT_BITS)
 
         self.log.info("getmininginfo shows the current and next difficulty")
         mining_info = node.getmininginfo()
         assert_equal(mining_info['blocks'], CHAIN_LENGTH)
-        assert_equal(mining_info['bits'], nbits_str(POW_LIMIT_BITS))
-        assert_equal(mining_info['target'], target_str(uint256_from_compact(POW_LIMIT_BITS)))
+        assert_equal(mining_info['bits'], nbits_str(bits[CHAIN_LENGTH]))
+        assert_equal(mining_info['target'], target_str(target(CHAIN_LENGTH)))
         assert_equal(mining_info['next']['height'], CHAIN_LENGTH + 1)
-        assert_equal(mining_info['next']['bits'], nbits_str(POW_LIMIT_BITS))
+        assert_equal(mining_info['next']['bits'], nbits_str(next_bits(times + [times[-1] + 600], bits, CHAIN_LENGTH)))
 
         self.log.info("getblock RPC should show historical target")
         block_info = node.getblock(node.getblockhash(220))
         assert_equal(block_info['bits'], nbits_str(bits[220]))
         assert_equal(block_info['target'], target_str(target(220)))
-        assert_greater_than(block_info['difficulty'], 2 * node.getblock(node.getblockhash(CHAIN_LENGTH))['difficulty'])
+        assert_greater_than(block_info['difficulty'], 2 * node.getblock(node.getblockhash(LOW_POINT))['difficulty'])
 
 
 if __name__ == '__main__':

@@ -35,6 +35,7 @@ class DeriveaddressesTest(DebitMyDataTestFramework):
         assert_raises_rpc_error(-8, "Range should not be specified for an un-ranged descriptor", self.nodes[0].deriveaddresses, descsum_create("wpkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/1/1/0)"), [0, 2])
 
         assert_raises_rpc_error(-8, "Range must be specified for a ranged descriptor", self.nodes[0].deriveaddresses, descsum_create("wpkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/1/1/*)"))
+        assert_raises_rpc_error(-8, "Range must be specified for a ranged descriptor", self.nodes[0].deriveaddresses, descsum_create("wpkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/1/1/*)"), None)
 
         assert_raises_rpc_error(-8, "End of range is too high", self.nodes[0].deriveaddresses, descsum_create("wpkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/1/1/*)"), 10000000000)
 

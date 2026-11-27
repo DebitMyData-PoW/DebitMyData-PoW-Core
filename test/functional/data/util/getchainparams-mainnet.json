@@ -1,0 +1,23 @@
+{
+  "chain": "main",
+  "test_chain": false,
+  "genesis": "00000992d19e3ed58ddf4117b597955752ff029e7256487a47557a24aeb4cadd",
+  "subsidy_halving_interval": 300000,
+  "pow": {
+    "limit": "00000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "target_spacing": 150,
+    "difficulty_retarget_interval": 8,
+    "mindiff_blocks": "no"
+  },
+  "net": {
+    "default_port": 18556,
+    "magic": "b1def4c8",
+    "dns_seeds": [
+      "dnsseed.debitmydata.network.",
+      "dnsseed2.debitmydata.network."
+    ]
+  },
+  "addresses": {
+    "bech32_hrp": "dm"
+  }
+}

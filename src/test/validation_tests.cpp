@@ -19,29 +19,32 @@
 
 #include <boost/test/unit_test.hpp>
 
-BOOST_FIXTURE_TEST_SUITE(validation_tests, TestingSetup)
+BOOST_FIXTURE_TEST_SUITE(validation_tests, BasicTestingSetup)
 
+// DebitMyData: 35 DMD per block, halved every nSubsidyHalvingInterval blocks. The schedule starts
+// again from 35 DMD every nSubsidyCycleLength blocks (32 halvings).
 static void TestBlockSubsidyHalvings(const Consensus::Params& consensusParams)
 {
-    int maxHalvings = 64;
-    CAmount nInitialSubsidy = 50 * COIN;
+    const int halvings_per_cycle = consensusParams.nSubsidyCycleLength / consensusParams.nSubsidyHalvingInterval;
+    CAmount nInitialSubsidy = 35 * COIN;
 
     CAmount nPreviousSubsidy = nInitialSubsidy * 2; // for height == 0
     BOOST_CHECK_EQUAL(nPreviousSubsidy, nInitialSubsidy * 2);
-    for (int nHalvings = 0; nHalvings < maxHalvings; nHalvings++) {
+    for (int nHalvings = 0; nHalvings < halvings_per_cycle; nHalvings++) {
         int nHeight = nHalvings * consensusParams.nSubsidyHalvingInterval;
         CAmount nSubsidy = GetBlockSubsidy(nHeight, consensusParams);
         BOOST_CHECK(nSubsidy <= nInitialSubsidy);
         BOOST_CHECK_EQUAL(nSubsidy, nPreviousSubsidy / 2);
         nPreviousSubsidy = nSubsidy;
     }
-    BOOST_CHECK_EQUAL(GetBlockSubsidy(maxHalvings * consensusParams.nSubsidyHalvingInterval, consensusParams), 0);
+    BOOST_CHECK_EQUAL(GetBlockSubsidy(consensusParams.nSubsidyCycleLength, consensusParams), nInitialSubsidy);
 }
 
 static void TestBlockSubsidyHalvings(int nSubsidyHalvingInterval)
 {
     Consensus::Params consensusParams;
     consensusParams.nSubsidyHalvingInterval = nSubsidyHalvingInterval;
+    consensusParams.nSubsidyCycleLength = 32 * nSubsidyHalvingInterval;
     TestBlockSubsidyHalvings(consensusParams);
 }
 
@@ -55,15 +58,17 @@ BOOST_AUTO_TEST_CASE(block_subsidy_test)
 
 BOOST_AUTO_TEST_CASE(subsidy_limit_test)
 {
+    // One cycle of the schedule pays just under 21 million DMD.
     const auto chainParams = CreateChainParams(*m_node.args, ChainType::MAIN);
+    const int cycle = chainParams->GetConsensus().nSubsidyCycleLength;
     CAmount nSum = 0;
-    for (int nHeight = 0; nHeight < 14000000; nHeight += 1000) {
+    for (int nHeight = 0; nHeight < cycle; nHeight += 1000) {
         CAmount nSubsidy = GetBlockSubsidy(nHeight, chainParams->GetConsensus());
-        BOOST_CHECK(nSubsidy <= 50 * COIN);
+        BOOST_CHECK(nSubsidy <= 35 * COIN);
         nSum += nSubsidy * 1000;
         BOOST_CHECK(MoneyRange(nSum));
     }
-    BOOST_CHECK_EQUAL(nSum, CAmount{2099999997690000});
+    BOOST_CHECK_EQUAL(nSum, CAmount{2099999996400000});
 }
 
 BOOST_AUTO_TEST_CASE(signet_parse_tests)
@@ -133,21 +138,25 @@ BOOST_AUTO_TEST_CASE(test_assumeutxo)
     const auto params = CreateChainParams(*m_node.args, ChainType::REGTEST);
 
     // These heights don't have assumeutxo configurations associated, per the contents
-    // of kernel/chainparams.cpp.
-    std::vector<int> bad_heights{0, 100, 111, 115, 209, 211};
+    // of kernel/chainparams.cpp (DebitMyData regtest: snapshots at heights 260 and 449).
+    std::vector<int> bad_heights{0, 100, 110, 259, 261, 299, 448, 450};
 
     for (auto empty : bad_heights) {
         const auto out = params->AssumeutxoForHeight(empty);
         BOOST_CHECK(!out);
     }
 
-    const auto out110 = *params->AssumeutxoForHeight(110);
-    BOOST_CHECK_EQUAL(out110.hash_serialized.ToString(), "b952555c8ab81fec46f3d4253b7af256d766ceb39fb7752b9d18cdf4a0141327");
-    BOOST_CHECK_EQUAL(out110.m_chain_tx_count, 111U);
+    const auto out260 = *params->AssumeutxoForHeight(260);
+    BOOST_CHECK_EQUAL(out260.hash_serialized.ToString(), "8ced2c336e723e5d9008782d8321af1bb8b14d1f62942031d5db83192fb2ef56");
+    BOOST_CHECK_EQUAL(out260.m_chain_tx_count, 261U);
 
-    const auto out110_2 = *params->AssumeutxoForBlockhash(uint256{"6affe030b7965ab538f820a56ef56c8149b7dc1d1c144af57113be080db7c397"});
-    BOOST_CHECK_EQUAL(out110_2.hash_serialized.ToString(), "b952555c8ab81fec46f3d4253b7af256d766ceb39fb7752b9d18cdf4a0141327");
-    BOOST_CHECK_EQUAL(out110_2.m_chain_tx_count, 111U);
+    const auto out449 = *params->AssumeutxoForHeight(449);
+    BOOST_CHECK_EQUAL(out449.hash_serialized.ToString(), "d964aa77e5bec19288b47dc9bd24b7e99f0575f37f1dfc23fa8faac01a94a851");
+    BOOST_CHECK_EQUAL(out449.m_chain_tx_count, 484U);
+
+    const auto out449_2 = *params->AssumeutxoForBlockhash(uint256{"0441e797929ae3c702ee6c8dae0ab28ddb353377f15f7f0bf9089be436418d19"});
+    BOOST_CHECK_EQUAL(out449_2.hash_serialized.ToString(), "d964aa77e5bec19288b47dc9bd24b7e99f0575f37f1dfc23fa8faac01a94a851");
+    BOOST_CHECK_EQUAL(out449_2.m_chain_tx_count, 484U);
 }
 
 BOOST_AUTO_TEST_CASE(block_malleation)

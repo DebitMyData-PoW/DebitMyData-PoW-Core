@@ -7,6 +7,8 @@
 from decimal import Decimal
 
 from test_framework.test_framework import DebitMyDataTestFramework
+from test_framework.descriptors import descsum_create
+from test_framework.extendedkey import ExtendedPrivateKey
 from test_framework.util import (
     assert_equal,
     assert_not_equal,
@@ -32,39 +34,39 @@ class KeyPoolTest(DebitMyDataTestFramework):
         nodes[0].walletpassphrase('test', 10)
         nodes[0].importdescriptors([
             {
-                "desc": "wpkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/0h/*h)#6aguqg60",
+                "desc": descsum_create(f"wpkh({ExtendedPrivateKey.generate().to_string()}/0h/*h)"),
                 "timestamp": "now",
                 "range": [0,0],
                 "active": True
             },
             {
-                "desc": "pkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/1h/*h)#gj623vz6",
+                "desc": descsum_create(f"pkh({ExtendedPrivateKey.generate().to_string()}/1h/*h)"),
                 "timestamp": "now",
                 "range": [0,0],
                 "active": True
             },
             {
-                "desc": "sh(wpkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/2h/*h))#tp2u8gza",
+                "desc": descsum_create(f"sh(wpkh({ExtendedPrivateKey.generate().to_string()}/2h/*h))"),
                 "timestamp": "now",
                 "range": [0,0],
                 "active": True
             },
             {
-                "desc": "wpkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/3h/*h)#rhkxe3vd",
+                "desc": descsum_create(f"wpkh({ExtendedPrivateKey.generate().to_string()}/3h/*h)"),
                 "timestamp": "now",
                 "range": [0,0],
                 "active": True,
                 "internal": True
             },
             {
-                "desc": "pkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/4h/*h)#mh9kj53z",
+                "desc": descsum_create(f"pkh({ExtendedPrivateKey.generate().to_string()}/4h/*h)"),
                 "timestamp": "now",
                 "range": [0,0],
                 "active": True,
                 "internal": True
             },
             {
-                "desc": "sh(wpkh(tdmvVx9jeFmwRTE49TYnqbEDQC1QD32VrdU6GUJAGre3tnXoy1y73xoUpewRTZP6SEs14enL3fCY66z9tcaeix8potXkS82U9byRkk9JDuMPvJyj/5h/*h))#5j5wstsu",
+                "desc": descsum_create(f"sh(wpkh({ExtendedPrivateKey.generate().to_string()}/5h/*h))"),
                 "timestamp": "now",
                 "range": [0,0],
                 "active": True,
@@ -110,7 +112,7 @@ class KeyPoolTest(DebitMyDataTestFramework):
         addr.add(nodes[0].getnewaddress(address_type="bech32"))
         addr.add(nodes[0].getnewaddress(address_type="bech32"))
         addr.add(nodes[0].getnewaddress(address_type="bech32"))
-        assert len(addr) == 6
+        assert_equal(len(addr), 6)
         # remember keypool sizes
         wi = nodes[0].getwalletinfo()
         kp_size_before = [wi['keypoolsize_hd_internal'], wi['keypoolsize']]

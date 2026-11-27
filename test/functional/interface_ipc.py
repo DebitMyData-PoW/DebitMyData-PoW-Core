@@ -86,7 +86,7 @@ class IPCInterfaceTest(DebitMyDataTestFramework):
     def run_unclean_disconnect_test(self):
         """Test behavior when disconnecting during an IPC call that later
         returns a non-null interface pointer. This used to cause a crash as
-        reported https://github.com/DebitMyData-PoW/DebitMyData-PoW-Core/issues/34250, but now just
+        reported https://github.com/bitcoin/bitcoin/issues/34250, but now just
         results in a cancellation log message"""
         node = self.nodes[0]
         self.log.info("Running disconnect during BlockTemplate.waitNext")
@@ -121,7 +121,7 @@ class IPCInterfaceTest(DebitMyDataTestFramework):
     def run_thread_busy_test(self):
         """Test behavior when sending multiple calls to the same server thread
         which used to cause a crash as reported
-        https://github.com/DebitMyData-PoW/DebitMyData-PoW-Core/issues/33923."""
+        https://github.com/bitcoin/bitcoin/issues/33923."""
         node = self.nodes[0]
         self.log.info("Running thread busy test")
         timeout = self.rpc_timeout * 1000.0

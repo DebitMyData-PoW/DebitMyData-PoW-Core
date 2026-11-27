@@ -30,7 +30,7 @@ class FeatureRemovePrunedFilesOnStartupTest(DebitMyDataTestFramework):
         self.log.info("Open some files to check that this may delay deletion")
         fd1 = open(blk0, "rb")
         fd2 = open(rev1, "rb")
-        self.nodes[0].pruneblockchain(600)
+        self.nodes[0].pruneblockchain(700)  # the second file ends higher than on Bitcoin: the cached chain is 349 blocks
 
         # Windows systems will not remove files with an open fd
         if platform.system() != 'Windows':

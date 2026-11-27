@@ -4,3 +4,4 @@ src/clientversion.cpp export-subst
 *.py text eol=lf
 *.cmake text eol=lf
 CMakeLists.txt text eol=lf
+src/CMakeLists.txt export-subst

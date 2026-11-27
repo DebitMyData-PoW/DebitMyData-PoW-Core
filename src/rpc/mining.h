@@ -5,7 +5,9 @@
 #ifndef DEBITMYDATA_RPC_MINING_H
 #define DEBITMYDATA_RPC_MINING_H
 
+#include <cstdint>
+
 /** Default max iterations to try in RPC generatetodescriptor, generatetoaddress, and generateblock. */
-static const uint64_t DEFAULT_MAX_TRIES{1000000};
+inline constexpr uint64_t DEFAULT_MAX_TRIES{1'000'000};
 
 #endif // DEBITMYDATA_RPC_MINING_H

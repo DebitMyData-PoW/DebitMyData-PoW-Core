@@ -48,6 +48,7 @@ set(ts_files
   debitmydata_ko.ts
   debitmydata_ku.ts
   debitmydata_ku_IQ.ts
+  debitmydata_la.ts
   debitmydata_lt.ts
   debitmydata_lv.ts
   debitmydata_mi.ts
@@ -90,8 +91,8 @@ set(ts_files
   debitmydata_uz@Cyrl.ts
   debitmydata_uz@Latn.ts
   debitmydata_ve.ts
+  debitmydata_vi.ts
   debitmydata_yi.ts
-  debitmydata_yo.ts
   debitmydata_yue.ts
   debitmydata_zh-Hans.ts
   debitmydata_zh-Hant.ts

@@ -19,16 +19,35 @@ class DumptxoutsetTest(DebitMyDataTestFramework):
         self.setup_clean_chain = True
         self.num_nodes = 1
 
-    def check_expected_network(self, node, active):
-        rev_file = node.blocks_path / "rev00000.dat"
-        bogus_file = node.blocks_path / "bogus.dat"
-        rev_file.rename(bogus_file)
-        assert_raises_rpc_error(
-            -1, 'Could not roll back to requested height.', node.dumptxoutset, 'utxos.dat', rollback=99)
-        assert_equal(node.getnetworkinfo()['networkactive'], active)
+    def test_dumptxoutset_with_fork(self):
+        node = self.nodes[0]
+        tip = node.getbestblockhash()
+        target_height = node.getblockcount() - 10
+        target_hash = node.getblockhash(target_height)
 
-        # Cleanup
-        bogus_file.rename(rev_file)
+        # Create a fork of two blocks at the target height
+        invalid_block = node.getblockhash(target_height + 1)
+        node.invalidateblock(invalid_block)
+        # Reset mocktime to not regenerate the same blockhash
+        node.setmocktime(0)
+        self.generate(node, 2)
+
+        # Move back on to actual main chain
+        node.reconsiderblock(invalid_block)
+        self.wait_until(lambda: node.getbestblockhash() == tip)
+
+        # Use dumptxoutset at the forked height
+        out = node.dumptxoutset("txoutset_fork.dat", "rollback", {"rollback": target_height})
+
+        # Verify the snapshot was created at the target height and not the fork tip
+        assert_equal(out['base_height'], target_height)
+        assert_equal(out['base_hash'], target_hash)
+
+        # Cover the same case as above with an in-memory database
+        out_mem = node.dumptxoutset("txoutset_fork_mem.dat", "rollback", {"rollback": target_height, "in_memory": True})
+        assert_equal(out_mem['base_height'], target_height)
+        assert_equal(out_mem['base_hash'], target_hash)
+
 
     def run_test(self):
         """Test a trivial usage of the dumptxoutset RPC command."""
@@ -49,15 +68,15 @@ class DumptxoutsetTest(DebitMyDataTestFramework):
         # Blockhash should be deterministic based on mocked time.
         assert_equal(
             out['base_hash'],
-            '6576147501eb8df004de8dba2e1178f67138249fb0793f35e44a803e82442a78')
+            '1aa94f1678f47f9c2d7cf272f080c95b8fcb8ecf80ffcceacad354abdfe2f34e')
 
         # UTXO snapshot hash should be deterministic based on mocked time.
         assert_equal(
             sha256sum_file(str(expected_path)).hex(),
-            'a7c1eff7be685efb7bdaeb831d8fa155e70eb39ad394a8cc358e65d98a8478df')
+            '44131c58fbf4a959baa46a59ced341378d94eb82639ae10ed977ae10ef0f0ac3')
 
         assert_equal(
-            out['txoutset_hash'], '7ef9e95c3aad60ca10e0bcbdd720e58f5f0211b033bfa6cf2b6b210f01a40609')
+            out['txoutset_hash'], '6eac967fb35f98a7b64bfe5f0d7449345022dfcb988af9eddd6be8d6b9c0dbc0')
         assert_equal(out['nchaintx'], COINBASE_MATURITY + 1)
 
         # Specifying a path to an existing or invalid file will fail.
@@ -71,13 +90,8 @@ class DumptxoutsetTest(DebitMyDataTestFramework):
         assert_raises_rpc_error(
             -8, 'Invalid snapshot type "bogus" specified. Please specify "rollback" or "latest"', node.dumptxoutset, 'utxos.dat', "bogus")
 
-        self.log.info("Test that dumptxoutset failure does not leave the network activity suspended when it was on previously")
-        self.check_expected_network(node, True)
-
-        self.log.info("Test that dumptxoutset failure leaves the network activity suspended when it was off")
-        node.setnetworkactive(False)
-        self.check_expected_network(node, False)
-        node.setnetworkactive(True)
+        self.log.info("Testing dumptxoutset with chain fork at target height")
+        self.test_dumptxoutset_with_fork()
 
 
 if __name__ == '__main__':

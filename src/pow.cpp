@@ -171,8 +171,17 @@ unsigned int LwmaCalculateNextWorkRequired(const CBlockIndex* pindexLast, const 
     }
     //nextTarget = (sumTarget * t) / k;
     nextTarget = (sumTarget / N);
-    nextTarget *= t;
-    nextTarget /= k;
+    // nextTarget * t may not fit in 256 bits when the average target is close to powLimit and the
+    // blocks were slow. From LWMAFixHeight on, that case gives powLimit, its true result: the
+    // product divided by k is then more than powLimit (lwma_tests checks it for every network).
+    // Before LWMAFixHeight, the product wraps around as it always did, so that the blocks already
+    // in the chain stay valid.
+    if (height + 1 >= params.LWMAFixHeight && nextTarget > (~arith_uint256{0}) / arith_uint256{static_cast<uint64_t>(t)}) {
+        nextTarget = powLimit;
+    } else {
+        nextTarget *= t;
+        nextTarget /= k;
+    }
 
     if (nextTarget > powLimit) { nextTarget = powLimit; }
 

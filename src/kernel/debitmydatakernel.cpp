@@ -8,6 +8,7 @@
 
 #include <chain.h>
 #include <coins.h>
+#include <consensus/tx_check.h>
 #include <consensus/validation.h>
 #include <dbwrapper.h>
 #include <kernel/caches.h>
@@ -23,6 +24,7 @@
 #include <primitives/transaction.h>
 #include <script/interpreter.h>
 #include <script/script.h>
+#include <script/verify_flags.h>
 #include <serialize.h>
 #include <streams.h>
 #include <sync.h>
@@ -33,6 +35,7 @@
 #include <util/result.h>
 #include <util/signalinterrupt.h>
 #include <util/task_runner.h>
+#include <util/time.h>
 #include <util/translation.h>
 #include <validation.h>
 #include <validationinterface.h>
@@ -41,14 +44,20 @@
 #include <cstring>
 #include <exception>
 #include <functional>
+#include <limits>
 #include <list>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
+
+namespace Consensus {
+struct Params;
+} // namespace Consensus
 
 using kernel::ChainstateRole;
 using util::ImmediateTaskRunner;
@@ -142,6 +151,7 @@ struct Handle {
 struct dmdk_BlockTreeEntry: Handle<dmdk_BlockTreeEntry, CBlockIndex> {};
 struct dmdk_Block : Handle<dmdk_Block, std::shared_ptr<const CBlock>> {};
 struct dmdk_BlockValidationState : Handle<dmdk_BlockValidationState, BlockValidationState> {};
+struct dmdk_TxValidationState : Handle<dmdk_TxValidationState, TxValidationState> {};
 
 namespace {
 
@@ -449,6 +459,7 @@ struct ChainstateManagerOptions {
     node::BlockManager::Options m_blockman_options GUARDED_BY(m_mutex);
     std::shared_ptr<const Context> m_context;
     node::ChainstateLoadOptions m_chainstate_load_options GUARDED_BY(m_mutex);
+    uint64_t m_db_cache_bytes GUARDED_BY(m_mutex){DEFAULT_KERNEL_CACHE};
 
     ChainstateManagerOptions(const std::shared_ptr<const Context>& context, const fs::path& data_dir, const fs::path& blocks_dir)
         : m_chainman_options{ChainstateManager::Options{
@@ -494,16 +505,16 @@ struct dmdk_TransactionSpentOutputs : Handle<dmdk_TransactionSpentOutputs, CTxUn
 struct dmdk_Coin : Handle<dmdk_Coin, Coin> {};
 struct dmdk_BlockHash : Handle<dmdk_BlockHash, uint256> {};
 struct dmdk_TransactionInput : Handle<dmdk_TransactionInput, CTxIn> {};
+struct dmdk_WitnessStack : Handle<dmdk_WitnessStack, CScriptWitness> {};
 struct dmdk_TransactionOutPoint: Handle<dmdk_TransactionOutPoint, COutPoint> {};
 struct dmdk_Txid: Handle<dmdk_Txid, Txid> {};
 struct dmdk_PrecomputedTransactionData : Handle<dmdk_PrecomputedTransactionData, PrecomputedTransactionData> {};
 struct dmdk_BlockHeader: Handle<dmdk_BlockHeader, CBlockHeader> {};
+struct dmdk_ConsensusParams: Handle<dmdk_ConsensusParams, Consensus::Params> {};
 
 dmdk_Transaction* dmdk_transaction_create(const void* raw_transaction, size_t raw_transaction_len)
 {
-    if (raw_transaction == nullptr && raw_transaction_len != 0) {
-        return nullptr;
-    }
+    assert(raw_transaction != nullptr || raw_transaction_len == 0);
     try {
         SpanReader stream{std::span{reinterpret_cast<const std::byte*>(raw_transaction), raw_transaction_len}};
         return dmdk_Transaction::create(std::make_shared<const CTransaction>(deserialize, TX_WITH_WITNESS, stream));
@@ -535,6 +546,11 @@ const dmdk_TransactionInput* dmdk_transaction_get_input_at(const dmdk_Transactio
     return dmdk_TransactionInput::ref(&dmdk_Transaction::get(transaction)->vin[input_index]);
 }
 
+uint32_t dmdk_transaction_get_locktime(const dmdk_Transaction* transaction)
+{
+    return dmdk_Transaction::get(transaction)->nLockTime;
+}
+
 const dmdk_Txid* dmdk_transaction_get_txid(const dmdk_Transaction* transaction)
 {
     return dmdk_Txid::ref(&dmdk_Transaction::get(transaction)->GetHash());
@@ -563,9 +579,7 @@ void dmdk_transaction_destroy(dmdk_Transaction* transaction)
 
 dmdk_ScriptPubkey* dmdk_script_pubkey_create(const void* script_pubkey, size_t script_pubkey_len)
 {
-    if (script_pubkey == nullptr && script_pubkey_len != 0) {
-        return nullptr;
-    }
+    assert(script_pubkey != nullptr || script_pubkey_len == 0);
     auto data = std::span{reinterpret_cast<const uint8_t*>(script_pubkey), script_pubkey_len};
     return dmdk_ScriptPubkey::create(data.begin(), data.end());
 }
@@ -694,9 +708,47 @@ const dmdk_TransactionOutPoint* dmdk_transaction_input_get_out_point(const dmdk_
     return dmdk_TransactionOutPoint::ref(&dmdk_TransactionInput::get(input).prevout);
 }
 
+uint32_t dmdk_transaction_input_get_sequence(const dmdk_TransactionInput* input)
+{
+    return dmdk_TransactionInput::get(input).nSequence;
+}
+
+const dmdk_WitnessStack* dmdk_transaction_input_get_witness_stack(const dmdk_TransactionInput* input)
+{
+    return dmdk_WitnessStack::ref(&dmdk_TransactionInput::get(input).scriptWitness);
+}
+
+int dmdk_transaction_input_get_script_sig(const dmdk_TransactionInput* input, dmdk_WriteBytes writer, void* user_data)
+{
+    const auto& script_sig{dmdk_TransactionInput::get(input).scriptSig};
+    return writer(script_sig.data(), script_sig.size(), user_data);
+}
+
 void dmdk_transaction_input_destroy(dmdk_TransactionInput* input)
 {
     delete input;
+}
+
+size_t dmdk_witness_stack_count_items(const dmdk_WitnessStack* witness_stack)
+{
+    return dmdk_WitnessStack::get(witness_stack).stack.size();
+}
+
+int dmdk_witness_stack_get_item_at(const dmdk_WitnessStack* witness_stack, size_t index, dmdk_WriteBytes writer, void* user_data)
+{
+    const auto& stack{dmdk_WitnessStack::get(witness_stack).stack};
+    assert(index < stack.size());
+    return writer(stack[index].data(), stack[index].size(), user_data);
+}
+
+dmdk_WitnessStack* dmdk_witness_stack_copy(const dmdk_WitnessStack* witness_stack)
+{
+    return dmdk_WitnessStack::copy(witness_stack);
+}
+
+void dmdk_witness_stack_destroy(dmdk_WitnessStack* witness_stack)
+{
+    delete witness_stack;
 }
 
 dmdk_TransactionOutPoint* dmdk_transaction_out_point_copy(const dmdk_TransactionOutPoint* out_point)
@@ -801,18 +853,33 @@ dmdk_ChainParameters* dmdk_chain_parameters_create(const dmdk_ChainType chain_ty
         return dmdk_ChainParameters::ref(const_cast<CChainParams*>(CChainParams::TestNet4().release()));
     }
     case dmdk_ChainType_SIGNET: {
-        return dmdk_ChainParameters::ref(const_cast<CChainParams*>(CChainParams::SigNet({}).release()));
+        return dmdk_ChainParameters::ref(const_cast<CChainParams*>(CChainParams::SigNet().release()));
     }
     case dmdk_ChainType_REGTEST: {
-        return dmdk_ChainParameters::ref(const_cast<CChainParams*>(CChainParams::RegTest({}).release()));
+        return dmdk_ChainParameters::ref(const_cast<CChainParams*>(CChainParams::RegTest().release()));
     }
     }
     assert(false);
 }
 
+dmdk_ChainParameters* dmdk_chain_parameters_create_signet(const void* challenge, size_t challenge_len)
+{
+    assert(challenge != nullptr || challenge_len == 0);
+    const uint8_t* p = static_cast<const uint8_t*>(challenge);
+    CChainParams::SigNetOptions options{
+        .challenge = std::vector<uint8_t>{p, p + challenge_len},
+    };
+    return dmdk_ChainParameters::ref(const_cast<CChainParams*>(CChainParams::SigNet(options).release()));
+}
+
 dmdk_ChainParameters* dmdk_chain_parameters_copy(const dmdk_ChainParameters* chain_parameters)
 {
     return dmdk_ChainParameters::copy(chain_parameters);
+}
+
+const dmdk_ConsensusParams* dmdk_chain_parameters_get_consensus_params(const dmdk_ChainParameters* chain_parameters)
+{
+    return dmdk_ConsensusParams::ref(&dmdk_ChainParameters::get(chain_parameters).GetConsensus());
 }
 
 void dmdk_chain_parameters_destroy(dmdk_ChainParameters* chain_parameters)
@@ -887,6 +954,13 @@ const dmdk_BlockTreeEntry* dmdk_block_tree_entry_get_previous(const dmdk_BlockTr
     return dmdk_BlockTreeEntry::ref(dmdk_BlockTreeEntry::get(entry).pprev);
 }
 
+const dmdk_BlockTreeEntry* dmdk_block_tree_entry_get_ancestor(const dmdk_BlockTreeEntry* block_tree_entry, int32_t height)
+{
+    const auto* ancestor{dmdk_BlockTreeEntry::get(block_tree_entry).GetAncestor(height)};
+    assert(ancestor);
+    return dmdk_BlockTreeEntry::ref(ancestor);
+}
+
 dmdk_BlockValidationState* dmdk_block_validation_state_create()
 {
     return dmdk_BlockValidationState::create();
@@ -938,7 +1012,9 @@ dmdk_BlockValidationResult dmdk_block_validation_state_get_block_validation_resu
 
 dmdk_ChainstateManagerOptions* dmdk_chainstate_manager_options_create(const dmdk_Context* context, const char* data_dir, size_t data_dir_len, const char* blocks_dir, size_t blocks_dir_len)
 {
-    if (data_dir == nullptr || data_dir_len == 0 || blocks_dir == nullptr || blocks_dir_len == 0) {
+    assert(data_dir != nullptr || data_dir_len == 0);
+    assert(blocks_dir != nullptr || blocks_dir_len == 0);
+    if (data_dir_len == 0 || blocks_dir_len == 0) {
         LogError("Failed to create chainstate manager options: dir must be non-null and non-empty");
         return nullptr;
     }
@@ -958,6 +1034,20 @@ void dmdk_chainstate_manager_options_set_worker_threads_num(dmdk_ChainstateManag
 {
     LOCK(dmdk_ChainstateManagerOptions::get(opts).m_mutex);
     dmdk_ChainstateManagerOptions::get(opts).m_chainman_options.worker_threads_num = worker_threads;
+}
+
+int dmdk_chainstate_manager_options_set_database_cache_bytes(dmdk_ChainstateManagerOptions* chainman_opts, uint64_t database_cache_bytes)
+{
+    if (database_cache_bytes < MIN_DBCACHE_BYTES || database_cache_bytes > MAX_DBCACHE_BYTES) {
+        LogError("Failed to set database cache: size is outside the supported range.");
+        return -1;
+    }
+
+    auto& opts{dmdk_ChainstateManagerOptions::get(chainman_opts)};
+    LOCK(opts.m_mutex);
+    opts.m_db_cache_bytes = database_cache_bytes;
+    opts.m_blockman_options.block_tree_db_params.cache_bytes = kernel::CacheSizes{database_cache_bytes}.block_tree_db;
+    return 0;
 }
 
 void dmdk_chainstate_manager_options_destroy(dmdk_ChainstateManagerOptions* options)
@@ -1012,7 +1102,7 @@ dmdk_ChainstateManager* dmdk_chainstate_manager_create(
     try {
         const auto chainstate_load_opts{WITH_LOCK(opts.m_mutex, return opts.m_chainstate_load_options)};
 
-        kernel::CacheSizes cache_sizes{DEFAULT_KERNEL_CACHE};
+        const kernel::CacheSizes cache_sizes{WITH_LOCK(opts.m_mutex, return opts.m_db_cache_bytes)};
         auto [status, chainstate_err]{node::LoadChainstate(*chainman, cache_sizes, chainstate_load_opts)};
         if (status != node::ChainstateLoadStatus::SUCCESS) {
             LogError("Failed to load chain state from your data directory: %s", chainstate_err.original);
@@ -1089,9 +1179,7 @@ int dmdk_chainstate_manager_import_blocks(dmdk_ChainstateManager* chainman, cons
 
 dmdk_Block* dmdk_block_create(const void* raw_block, size_t raw_block_length)
 {
-    if (raw_block == nullptr && raw_block_length != 0) {
-        return nullptr;
-    }
+    assert(raw_block != nullptr || raw_block_length == 0);
     auto block{std::make_shared<CBlock>()};
 
     SpanReader stream{std::span{reinterpret_cast<const std::byte*>(raw_block), raw_block_length}};
@@ -1109,6 +1197,19 @@ dmdk_Block* dmdk_block_create(const void* raw_block, size_t raw_block_length)
 dmdk_Block* dmdk_block_copy(const dmdk_Block* block)
 {
     return dmdk_Block::copy(block);
+}
+
+int dmdk_block_check(const dmdk_Block* block, const dmdk_ConsensusParams* consensus_params, dmdk_BlockCheckFlags flags, dmdk_BlockValidationState* validation_state)
+{
+    auto& state = dmdk_BlockValidationState::get(validation_state);
+    state = BlockValidationState{};
+
+    const bool check_pow    = (flags & dmdk_BlockCheckFlags_POW) != 0;
+    const bool check_merkle = (flags & dmdk_BlockCheckFlags_MERKLE) != 0;
+
+    const bool result = CheckBlock(*dmdk_Block::get(block), state, dmdk_ConsensusParams::get(consensus_params), /*fCheckPOW=*/check_pow, /*fCheckMerkleRoot=*/check_merkle);
+
+    return result ? 1 : 0;
 }
 
 size_t dmdk_block_count_transactions(const dmdk_Block* block)
@@ -1300,19 +1401,20 @@ int dmdk_chainstate_manager_process_block(
     return result ? 0 : -1;
 }
 
-int dmdk_chainstate_manager_process_block_header(
+dmdk_BlockValidationState* dmdk_chainstate_manager_process_block_header(
     dmdk_ChainstateManager* chainstate_manager,
-    const dmdk_BlockHeader* header,
-    dmdk_BlockValidationState* state)
+    const dmdk_BlockHeader* header)
 {
     try {
         auto& chainman = dmdk_ChainstateManager::get(chainstate_manager).m_chainman;
-        auto result = chainman->ProcessNewBlockHeaders({&dmdk_BlockHeader::get(header), 1}, /*min_pow_checked=*/true, dmdk_BlockValidationState::get(state), /*ppindex=*/nullptr);
 
-        return result ? 0 : -1;
+        auto state = dmdk_BlockValidationState::create();
+        bool result{chainman->ProcessNewBlockHeaders({&dmdk_BlockHeader::get(header), 1}, /*min_pow_checked=*/true, dmdk_BlockValidationState::get(state))};
+        assert(result == dmdk_BlockValidationState::get(state).IsValid());
+        return state;
     } catch (const std::exception& e) {
         LogError("Failed to process block header: %s", e.what());
-        return -1;
+        return nullptr;
     }
 }
 
@@ -1321,13 +1423,13 @@ const dmdk_Chain* dmdk_chainstate_manager_get_active_chain(const dmdk_Chainstate
     return dmdk_Chain::ref(&WITH_LOCK(dmdk_ChainstateManager::get(chainman).m_chainman->GetMutex(), return dmdk_ChainstateManager::get(chainman).m_chainman->ActiveChain()));
 }
 
-int dmdk_chain_get_height(const dmdk_Chain* chain)
+int32_t dmdk_chain_get_height(const dmdk_Chain* chain)
 {
     LOCK(::cs_main);
     return dmdk_Chain::get(chain).Height();
 }
 
-const dmdk_BlockTreeEntry* dmdk_chain_get_by_height(const dmdk_Chain* chain, int height)
+const dmdk_BlockTreeEntry* dmdk_chain_get_by_height(const dmdk_Chain* chain, int32_t height)
 {
     LOCK(::cs_main);
     return dmdk_BlockTreeEntry::ref(dmdk_Chain::get(chain)[height]);
@@ -1336,14 +1438,12 @@ const dmdk_BlockTreeEntry* dmdk_chain_get_by_height(const dmdk_Chain* chain, int
 int dmdk_chain_contains(const dmdk_Chain* chain, const dmdk_BlockTreeEntry* entry)
 {
     LOCK(::cs_main);
-    return dmdk_Chain::get(chain).Contains(&dmdk_BlockTreeEntry::get(entry)) ? 1 : 0;
+    return dmdk_Chain::get(chain).Contains(dmdk_BlockTreeEntry::get(entry)) ? 1 : 0;
 }
 
 dmdk_BlockHeader* dmdk_block_header_create(const void* raw_block_header, size_t raw_block_header_len)
 {
-    if (raw_block_header == nullptr && raw_block_header_len != 0) {
-        return nullptr;
-    }
+    assert(raw_block_header != nullptr && raw_block_header_len == 80);
     auto header{std::make_unique<CBlockHeader>()};
     SpanReader stream{std::span{reinterpret_cast<const std::byte*>(raw_block_header), raw_block_header_len}};
 
@@ -1392,7 +1492,73 @@ uint32_t dmdk_block_header_get_nonce(const dmdk_BlockHeader* header)
     return dmdk_BlockHeader::get(header).nNonce;
 }
 
+int dmdk_block_header_to_bytes(const dmdk_BlockHeader* header, unsigned char output[80])
+{
+    try {
+        SpanWriter{std::as_writable_bytes(std::span{output, 80})} << dmdk_BlockHeader::get(header);
+        return 0;
+    } catch (...) {
+        return -1;
+    }
+}
+
 void dmdk_block_header_destroy(dmdk_BlockHeader* header)
 {
     delete header;
+}
+
+dmdk_ValidationMode dmdk_tx_validation_state_get_validation_mode(const dmdk_TxValidationState* state_)
+{
+    const auto& state = dmdk_TxValidationState::get(state_);
+    if (state.IsValid()) return dmdk_ValidationMode_VALID;
+    if (state.IsInvalid()) return dmdk_ValidationMode_INVALID;
+    return dmdk_ValidationMode_INTERNAL_ERROR;
+}
+
+dmdk_TxValidationState* dmdk_tx_validation_state_create()
+{
+    return dmdk_TxValidationState::create();
+}
+
+dmdk_TxValidationResult dmdk_tx_validation_state_get_tx_validation_result(const dmdk_TxValidationState* state_)
+{
+    switch (dmdk_TxValidationState::get(state_).GetResult()) {
+    case TxValidationResult::TX_RESULT_UNSET:        return dmdk_TxValidationResult_UNSET;
+    case TxValidationResult::TX_CONSENSUS:           return dmdk_TxValidationResult_CONSENSUS;
+    case TxValidationResult::TX_INPUTS_NOT_STANDARD: return dmdk_TxValidationResult_INPUTS_NOT_STANDARD;
+    case TxValidationResult::TX_NOT_STANDARD:        return dmdk_TxValidationResult_NOT_STANDARD;
+    case TxValidationResult::TX_MISSING_INPUTS:      return dmdk_TxValidationResult_MISSING_INPUTS;
+    case TxValidationResult::TX_PREMATURE_SPEND:     return dmdk_TxValidationResult_PREMATURE_SPEND;
+    case TxValidationResult::TX_WITNESS_MUTATED:     return dmdk_TxValidationResult_WITNESS_MUTATED;
+    case TxValidationResult::TX_WITNESS_STRIPPED:    return dmdk_TxValidationResult_WITNESS_STRIPPED;
+    case TxValidationResult::TX_CONFLICT:            return dmdk_TxValidationResult_CONFLICT;
+    case TxValidationResult::TX_MEMPOOL_POLICY:      return dmdk_TxValidationResult_MEMPOOL_POLICY;
+    case TxValidationResult::TX_NO_MEMPOOL:          return dmdk_TxValidationResult_NO_MEMPOOL;
+    case TxValidationResult::TX_RECONSIDERABLE:      return dmdk_TxValidationResult_RECONSIDERABLE;
+    case TxValidationResult::TX_UNKNOWN:             return dmdk_TxValidationResult_UNKNOWN;
+    } // no default case, so the compiler can warn about missing cases
+    assert(false);
+}
+
+void dmdk_tx_validation_state_destroy(dmdk_TxValidationState* state)
+{
+    delete state;
+}
+
+int dmdk_transaction_check(const dmdk_Transaction* tx, dmdk_TxValidationState* validation_state)
+{
+    auto& state = dmdk_TxValidationState::get(validation_state);
+    state = TxValidationState{};
+    const bool ok = CheckTransaction(*dmdk_Transaction::get(tx), state);
+    return ok ? 1 : 0;
+}
+
+int dmdk_set_mock_time(int64_t timestamp)
+{
+    constexpr int64_t max_time{std::numeric_limits<uint32_t>::max()};
+    if (timestamp < 0 || timestamp > max_time) {
+        return -1;
+    }
+    SetMockTime(std::chrono::seconds{timestamp});
+    return 0;
 }

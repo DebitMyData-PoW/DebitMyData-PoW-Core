@@ -1,0 +1,19 @@
+{
+  "chain": "regtest",
+  "test_chain": true,
+  "genesis": "0b900da7de6aec2907cab40e63d39a5bd59f0f4f19ff22f637fef3e82876da61",
+  "subsidy_halving_interval": 150,
+  "pow": {
+    "limit": "7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+  },
+  "net": {
+    "default_port": 58556,
+    "magic": "b6d312b0",
+    "dns_seeds": [
+      "dummySeed.invalid."
+    ]
+  },
+  "addresses": {
+    "bech32_hrp": "dmrt"
+  }
+}

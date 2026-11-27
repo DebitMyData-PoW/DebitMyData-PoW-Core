@@ -10,12 +10,10 @@ The assumeutxo value generated and used here is committed to in
 `CRegTestParams::m_assumeutxo_data` in `src/kernel/chainparams.cpp`.
 """
 import contextlib
-from shutil import rmtree
 
 from dataclasses import dataclass
 from test_framework.blocktools import (
         create_block,
-        create_coinbase
 )
 from test_framework.compressor import (
     compress_amount,
@@ -56,8 +54,8 @@ START_HEIGHT = CACHE_HEIGHT
 SNAPSHOT_BASE_HEIGHT = START_HEIGHT + 100
 FINAL_HEIGHT = SNAPSHOT_BASE_HEIGHT + 100
 # The snapshot at SNAPSHOT_BASE_HEIGHT, as in CRegTestParams::m_assumeutxo_data
-SNAPSHOT_BASE_HASH = "28f49f05ffe02ed1b452a48e78e4df96860443b530debc607cdf7d20b71e5617"
-SNAPSHOT_TXOUTSET_HASH = "9fb4fccb27f72cc640622f3f8b4dd7456311cf62a464419decd4cc94ceada20e"
+SNAPSHOT_BASE_HASH = "0441e797929ae3c702ee6c8dae0ab28ddb353377f15f7f0bf9089be436418d19"
+SNAPSHOT_TXOUTSET_HASH = "d964aa77e5bec19288b47dc9bd24b7e99f0575f37f1dfc23fa8faac01a94a851"
 COMPLETE_IDX = {'synced': True, 'best_block_height': FINAL_HEIGHT}
 
 
@@ -127,7 +125,7 @@ class AssumeutxoTest(DebitMyDataTestFramework):
             with open(bad_snapshot_path, 'wb') as f:
                 f.write(valid_snapshot_contents[:11] + bytes.fromhex(bad_block_hash)[::-1] + valid_snapshot_contents[43:])
 
-            msg = f"Unable to load UTXO snapshot: assumeutxo block hash in snapshot metadata not recognized (hash: {bad_block_hash}). The following snapshot heights are available: {SNAPSHOT_BASE_HEIGHT}."
+            msg = f"Unable to load UTXO snapshot: assumeutxo block hash in snapshot metadata not recognized (hash: {bad_block_hash}). The following snapshot heights are available: 260, {SNAPSHOT_BASE_HEIGHT}."
             assert_raises_rpc_error(-32603, msg, node.loadtxoutset, bad_snapshot_path)
 
         self.log.info("  - snapshot file with wrong number of coins")
@@ -142,12 +140,12 @@ class AssumeutxoTest(DebitMyDataTestFramework):
         self.log.info("  - snapshot file with alternated but parsable UTXO data results in different hash")
         cases = [
             # (content, offset, wrong_hash, custom_message)
-            [b"\xff" * 32, 0, "752b498f07ec0aacffafec468d013c21af4af8c247d1a369f3c45a3b99dc5899", None],  # wrong outpoint hash
+            [b"\xff" * 32, 0, "33a574a784c9ea06e153e422d940f525edecd17898b36a893e6143e3449f44ad", None],  # wrong outpoint hash
             [(2).to_bytes(1, "little"), 32, None, "Bad snapshot data after deserializing 1 coins."],  # wrong txid coins count
             [b"\xfd\xff\xff", 32, None, "Mismatch in coins count in snapshot metadata and actual snapshot data"],  # txid coins count exceeds coins left
-            [b"\x01", 33, "f7f27cad3e35b34a469b20f66d091447dfef5e3da44a87d4dbaeafcca2aa233b", None],  # wrong outpoint index
-            [b"\x82", 34, "9f2beed295733dbe9aae6211042dcd425e8041f374d81ea0d6b51c7671c9d002", None],  # wrong coin code VARINT
-            [b"\x80", 34, "add5ae69c6f9779ca909eb7fad72aa9cfb4d711a9b54cee718616a0a017a3fe0", None],  # another wrong coin code
+            [b"\x01", 33, "dd0504423b1b3884cf7a8967b2f78d9e3229c8a98a5ecbd402d0063e484eaae0", None],  # wrong outpoint index
+            [b"\x82", 34, "fccb4ea4fec938818ca168b4b99c1646bd02ced53f4a03858088d4ae75f4473d", None],  # wrong coin code VARINT
+            [b"\x80", 34, "146cfa53d36b8d905d5e53ba34b9471f98f0636556509bbe08cb18ced8e38180", None],  # another wrong coin code
             [b"\x88\x30", 34, None, "Bad snapshot data after deserializing 0 coins"],  # wrong coin case with height 600 (past the base) and coinbase 0
             [
                 # compressed txout value + scriptpubkey
@@ -193,7 +191,8 @@ class AssumeutxoTest(DebitMyDataTestFramework):
         expected_error(log_msg=error_details, error_msg=expected_error_msg)
 
         # resurrect node again
-        rmtree(chainstate_snapshot_path)
+        (chainstate_snapshot_path / "base_blockhash").unlink()
+        chainstate_snapshot_path.rmdir()
         self.start_node(0)
 
     def test_invalid_mempool_state(self, dump_output_path):
@@ -272,9 +271,9 @@ class AssumeutxoTest(DebitMyDataTestFramework):
         # the main chain headers up to the snapshot height.
         parent_block_hash = node0.getblockhash(SNAPSHOT_BASE_HEIGHT - 1)
         block_time = node0.getblock(node0.getbestblockhash())['time'] + 1
-        fork_block1 = create_block(int(parent_block_hash, 16), create_coinbase(SNAPSHOT_BASE_HEIGHT), block_time)
+        fork_block1 = create_block(int(parent_block_hash, 16), height=SNAPSHOT_BASE_HEIGHT, ntime=block_time)
         fork_block1.solve()
-        fork_block2 = create_block(fork_block1.hash_int, create_coinbase(SNAPSHOT_BASE_HEIGHT + 1), block_time + 1)
+        fork_block2 = create_block(fork_block1.hash_int, height=SNAPSHOT_BASE_HEIGHT + 1, ntime=block_time + 1)
         fork_block2.solve()
         node1.submitheader(fork_block1.serialize().hex())
         node1.submitheader(fork_block2.serialize().hex())
@@ -305,7 +304,7 @@ class AssumeutxoTest(DebitMyDataTestFramework):
         # Start test fresh by cleaning up node directories
         for node in (snapshot_node, ibd_node):
             self.stop_node(node.index)
-            rmtree(node.chain_path)
+            self.cleanup_folder(node.chain_path)
             self.start_node(node.index, extra_args=self.extra_args[node.index])
 
         # Sync-up headers chain on snapshot_node to load snapshot
@@ -414,7 +413,7 @@ class AssumeutxoTest(DebitMyDataTestFramework):
 
         # Generate a series of blocks that `n0` will have in the snapshot,
         # but that n1 and n2 don't yet see.
-        assert n0.getblockcount() == START_HEIGHT
+        assert_equal(n0.getblockcount(), START_HEIGHT)
         blocks = {START_HEIGHT: Block(n0.getbestblockhash(), 1, START_HEIGHT + 1)}
         for i in range(100):
             block_tx = 1
@@ -499,7 +498,7 @@ class AssumeutxoTest(DebitMyDataTestFramework):
         dump_output4 = n0.dumptxoutset(path='utxos4.dat', rollback=prev_snap_height)
         assert_equal(
             dump_output4['txoutset_hash'],
-            "456b61096c056bd038234f8104fda93d598e0f97e8b70f014f2d5e3bb806c52f")
+            "1379e65eaa06e923554430d483912a5ec56348299eb8ed3ce27b881fafa85b3f")
         assert_not_equal(sha256sum_file(dump_output['path']), sha256sum_file(dump_output4['path']))
 
         # Use a hash instead of a height
@@ -540,6 +539,30 @@ class AssumeutxoTest(DebitMyDataTestFramework):
         assert_equal(utxo_info['txouts'], snapshot_num_coins)
         assert_equal(utxo_info['height'], SNAPSHOT_BASE_HEIGHT)
         assert_equal(utxo_info['bestblock'], snapshot_hash)
+
+        self.log.info("Check that getblockchaininfo returns information about the background validation process")
+        expected_keys = [
+            "snapshotheight",
+            "blocks",
+            "bestblockhash",
+            "mediantime",
+            "chainwork",
+            "verificationprogress"
+        ]
+        res = n1.getblockchaininfo()
+        assert "backgroundvalidation" in res.keys()
+        bv_res = res["backgroundvalidation"]
+        assert_equal(sorted(expected_keys), sorted(bv_res.keys()))
+        assert_equal(bv_res["snapshotheight"], SNAPSHOT_BASE_HEIGHT)
+        assert_equal(bv_res["blocks"], START_HEIGHT)
+        assert_equal(bv_res["bestblockhash"], n1.getblockhash(START_HEIGHT))
+        block = n1.getblockheader(bv_res["bestblockhash"])
+        assert_equal(bv_res["mediantime"], block["mediantime"])
+        assert_equal(bv_res["chainwork"], block["chainwork"])
+        background_tx_count = n1.getchaintxstats(blockhash=bv_res["bestblockhash"])["txcount"]
+        snapshot_tx_count = n1.getchaintxstats(blockhash=snapshot_hash)["txcount"]
+        expected_verification_progress = background_tx_count / snapshot_tx_count
+        assert_approx(bv_res["verificationprogress"], expected_verification_progress, vspan=0.01)
 
         # find coinbase output at snapshot height on node0 and scan for it on node1,
         # where the block is not available, but the snapshot was loaded successfully

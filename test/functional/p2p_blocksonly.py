@@ -6,7 +6,7 @@
 
 import time
 
-from test_framework.messages import msg_tx, msg_inv, CInv, MSG_WTX
+from test_framework.messages import msg_getdata, msg_tx, msg_inv, CInv, MSG_WTX
 from test_framework.p2p import P2PInterface, P2PTxInvStore
 from test_framework.test_framework import DebitMyDataTestFramework
 from test_framework.util import assert_equal
@@ -67,7 +67,7 @@ class P2PBlocksOnly(DebitMyDataTestFramework):
             # and Bitcoin Core respects that choice and will not send transactions.
             # But if, for some reason, first_peer decides to relay transactions to us anyway, we should relay them to
             # second_peer since we gave relay permission to first_peer.
-            # See https://github.com/DebitMyData-PoW/DebitMyData-PoW-Core/issues/19943 for details.
+            # See https://github.com/bitcoin/bitcoin/issues/19943 for details.
             first_peer.send_without_ping(msg_tx(tx))
             self.log.info('Check that the peer with relay-permission is still connected after sending the transaction')
             assert_equal(first_peer.is_connected, True)
@@ -92,6 +92,16 @@ class P2PBlocksOnly(DebitMyDataTestFramework):
         conn = self.nodes[0].add_outbound_p2p_connection(P2PInterface(), p2p_idx=0, connection_type="block-relay-only")
         assert_equal(self.nodes[0].getpeerinfo()[0]['relaytxes'], False)
         self.check_p2p_inv_violation(conn)
+
+        self.log.info(
+            "Check that getdata(tx) from a block-relay-only connection is ignored"
+        )
+        conn = self.nodes[0].add_outbound_p2p_connection(
+            P2PInterface(), p2p_idx=0, connection_type="block-relay-only"
+        )
+        conn.send_and_ping(msg_getdata([CInv(t=MSG_WTX, h=0x12345)]))
+        assert_equal(self.nodes[0].getpeerinfo()[0]["relaytxes"], False)
+        assert "notfound" not in conn.last_message
 
         self.log.info("Check that txs from RPC are not sent to blockrelay connection")
         conn = self.nodes[0].add_outbound_p2p_connection(P2PTxInvStore(), p2p_idx=1, connection_type="block-relay-only")

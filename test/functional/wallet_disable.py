@@ -9,7 +9,7 @@
 """
 
 from test_framework.test_framework import DebitMyDataTestFramework
-from test_framework.util import assert_raises_rpc_error
+from test_framework.util import assert_raises_rpc_error, assert_equal
 
 class DisableWalletTest (DebitMyDataTestFramework):
     def set_test_params(self):
@@ -22,9 +22,9 @@ class DisableWalletTest (DebitMyDataTestFramework):
         # Make sure wallet is really disabled
         assert_raises_rpc_error(-32601, 'Method not found', self.nodes[0].getwalletinfo)
         x = self.nodes[0].validateaddress('3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy')
-        assert x['isvalid'] == False
+        assert_equal(x['isvalid'], False)
         x = self.nodes[0].validateaddress('TH6oBmoJDcRp932jM8dYQGe61eKSou51Qn')
-        assert x['isvalid'] == True
+        assert_equal(x['isvalid'], True)
 
 
 if __name__ == '__main__':

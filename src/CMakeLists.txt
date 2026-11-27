@@ -37,9 +37,15 @@ if(NOT CMAKE_ARCHIVE_OUTPUT_DIRECTORY)
   set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/lib)
 endif()
 
+set(IS_SOURCE_TARBALL FALSE)
+# git will expand the next line to "set(IS_SOURCE_TARBALL TRUE)" inside archives:
+#$Format:%nset(IS_SOURCE_TARBALL TRUE)$
+if(NOT IS_SOURCE_TARBALL AND PROJECT_IS_TOP_LEVEL)
+  find_package(Git QUIET)
+endif()
 add_custom_target(generate_build_info
   BYPRODUCTS ${PROJECT_BINARY_DIR}/src/debitmydata-build-info.h
-  COMMAND ${CMAKE_COMMAND} -DBUILD_INFO_HEADER_PATH=${PROJECT_BINARY_DIR}/src/debitmydata-build-info.h -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/cmake/script/GenerateBuildInfo.cmake
+  COMMAND ${CMAKE_COMMAND} -DGIT_EXECUTABLE=${GIT_EXECUTABLE} -DBUILD_INFO_HEADER_PATH=${PROJECT_BINARY_DIR}/src/debitmydata-build-info.h -DSOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${PROJECT_SOURCE_DIR}/cmake/script/GenerateBuildInfo.cmake
   COMMENT "Generating debitmydata-build-info.h"
   VERBATIM
 )
@@ -56,6 +62,8 @@ add_subdirectory(crypto)
 add_subdirectory(util)
 if(ENABLE_IPC)
   add_subdirectory(ipc)
+else()
+  add_library(debitmydata_ipc STATIC EXCLUDE_FROM_ALL ipc/stub.cpp)
 endif()
 
 add_library(debitmydata_consensus STATIC EXCLUDE_FROM_ALL
@@ -97,6 +105,7 @@ add_library(debitmydata_common STATIC EXCLUDE_FROM_ALL
   common/config.cpp
   common/init.cpp
   common/interfaces.cpp
+  common/license_info.cpp
   common/messages.cpp
   common/netif.cpp
   common/pcp.cpp
@@ -143,7 +152,6 @@ target_link_libraries(debitmydata_common
     debitmydata_util
     univalue
     secp256k1
-    Boost::headers
     $<TARGET_NAME_IF_EXISTS:USDT::headers>
     $<$<PLATFORM_ID:Windows>:ws2_32>
 )
@@ -156,17 +164,16 @@ if(ENABLE_WALLET)
   if(BUILD_WALLET_TOOL)
     add_executable(debitmydata-wallet
       debitmydata-wallet.cpp
+      debitmydata-wallet-res.rc
       init/debitmydata-wallet.cpp
       wallet/wallettool.cpp
     )
-    add_windows_resources(debitmydata-wallet debitmydata-wallet-res.rc)
     add_windows_application_manifest(debitmydata-wallet)
     target_link_libraries(debitmydata-wallet
       core_interface
       debitmydata_wallet
       debitmydata_common
       debitmydata_util
-      Boost::headers
     )
     install_binary_component(debitmydata-wallet HAS_MANPAGE)
   endif()
@@ -225,6 +232,7 @@ add_library(debitmydata_node STATIC EXCLUDE_FROM_ALL
   node/mempool_persist.cpp
   node/mempool_persist_args.cpp
   node/miner.cpp
+  node/mining_args.cpp
   node/mini_miner.cpp
   node/minisketchwrapper.cpp
   node/peerman_args.cpp
@@ -239,7 +247,9 @@ add_library(debitmydata_node STATIC EXCLUDE_FROM_ALL
   noui.cpp
   policy/ephemeral_policy.cpp
   policy/fees/block_policy_estimator.cpp
-  policy/fees/block_policy_estimator_args.cpp
+  policy/fees/estimator_args.cpp
+  policy/fees/estimator_man.cpp
+  policy/fees/mempool_estimator.cpp
   policy/packages.cpp
   policy/rbf.cpp
   policy/settings.cpp
@@ -281,10 +291,7 @@ target_link_libraries(debitmydata_node
     leveldb
     minisketch
     univalue
-    Boost::headers
-    $<TARGET_NAME_IF_EXISTS:libevent::core>
-    $<TARGET_NAME_IF_EXISTS:libevent::extra>
-    $<TARGET_NAME_IF_EXISTS:libevent::pthreads>
+    $<TARGET_NAME_IF_EXISTS:Boost::headers>
     $<TARGET_NAME_IF_EXISTS:USDT::headers>
 )
 if(WITH_EMBEDDED_ASMAP)
@@ -297,8 +304,10 @@ endif()
 
 # DebitMyData wrapper executable that can call other executables.
 if(BUILD_DEBITMYDATA_BIN)
-  add_executable(debitmydata debitmydata.cpp)
-  add_windows_resources(debitmydata debitmydata-res.rc)
+  add_executable(debitmydata
+    debitmydata.cpp
+    debitmydata-res.rc
+  )
   add_windows_application_manifest(debitmydata)
   target_link_libraries(debitmydata core_interface debitmydata_common debitmydata_util)
   install_binary_component(debitmydata HAS_MANPAGE)
@@ -308,9 +317,9 @@ endif()
 if(BUILD_DAEMON)
   add_executable(debitmydatad
     debitmydatad.cpp
+    debitmydatad-res.rc
     init/debitmydatad.cpp
   )
-  add_windows_resources(debitmydatad debitmydatad-res.rc)
   add_windows_application_manifest(debitmydatad)
   target_link_libraries(debitmydatad
     core_interface
@@ -347,24 +356,28 @@ target_link_libraries(debitmydata_cli
 
 # DebitMyData Core RPC client
 if(BUILD_CLI)
-  add_executable(debitmydata-cli debitmydata-cli.cpp)
-  add_windows_resources(debitmydata-cli debitmydata-cli-res.rc)
+  add_executable(debitmydata-cli
+    debitmydata-cli.cpp
+    debitmydata-cli-res.rc
+    init/basic.cpp
+  )
   add_windows_application_manifest(debitmydata-cli)
   target_link_libraries(debitmydata-cli
     core_interface
     debitmydata_cli
     debitmydata_common
+    debitmydata_ipc
     debitmydata_util
-    libevent::core
-    libevent::extra
   )
   install_binary_component(debitmydata-cli HAS_MANPAGE)
 endif()
 
 
 if(BUILD_TX)
-  add_executable(debitmydata-tx debitmydata-tx.cpp)
-  add_windows_resources(debitmydata-tx debitmydata-tx-res.rc)
+  add_executable(debitmydata-tx
+    debitmydata-tx.cpp
+    debitmydata-tx-res.rc
+  )
   add_windows_application_manifest(debitmydata-tx)
   target_link_libraries(debitmydata-tx
     core_interface
@@ -377,13 +390,16 @@ endif()
 
 
 if(BUILD_UTIL)
-  add_executable(debitmydata-util debitmydata-util.cpp)
-  add_windows_resources(debitmydata-util debitmydata-util-res.rc)
+  add_executable(debitmydata-util
+    debitmydata-util.cpp
+    debitmydata-util-res.rc
+  )
   add_windows_application_manifest(debitmydata-util)
   target_link_libraries(debitmydata-util
     core_interface
     debitmydata_common
     debitmydata_util
+    univalue
   )
   install_binary_component(debitmydata-util HAS_MANPAGE)
 endif()

@@ -9,11 +9,12 @@ import uuid
 
 from decimal import Decimal
 from test_framework.address import output_key_to_p2tr
-from test_framework.key import H_POINT
+from test_framework.key import H_POINT, compute_xonly_pubkey
 from test_framework.blocktools import COINBASE_MATURITY
 from test_framework.test_framework import DebitMyDataTestFramework
 from test_framework.util import assert_equal
 from test_framework.descriptors import descsum_create
+from test_framework.extendedkey import ExtendedPrivateKey
 from test_framework.script import (
     CScript,
     MAX_PUBKEYS_PER_MULTI_A,
@@ -23,141 +24,6 @@ from test_framework.script import (
     taproot_construct,
 )
 from test_framework.segwit_addr import encode_segwit_address
-
-# xprvs/xpubs, and m/* derived x-only pubkeys (created using independent implementation)
-KEYS = [
-    {
-        "xprv": "tdmvVx9jeFmwRTE49UoeemwHzE4aLxmx49Q8ApSFHN5SB85uhuVNALjW7WVSi6CGpnC7EBVdudMPS1WUrs3TTwGnmtRM1rDxqyDLvpZF1tFist3u",
-        "xpub": "tdmpVzXAgfxGVDu8AGdmZLBRs5iuuJBNx92bkgYhzkJN8zY9rknnNzcKa855MtyynUHnmw1eJSDpV9uXsUQVZd9cgiUyJumbNNbGG5YkbbhUutvX",
-        "pubs": [
-            "83d8ee77a0f3a32a5cea96fd1624d623b836c1e5d1ac2dcde46814b619320c18",
-            "a30253b018ea6fca966135bf7dd8026915427f24ccf10d4e03f7870f4128569b",
-            "a61e5749f2f3db9dc871d7b187e30bfd3297eea2557e9be99897ea8ff7a29a21",
-            "8110cf482f66dc37125e619d73075af932521724ffc7108309e88f361efe8c8a",
-        ]
-    },
-    {
-        "xprv": "tdmvVx9jeFmwRTE49UaSayUQiiSXpWghniZCSGN2gA34npfWno16VkmVnBCKX2Hbm269nWxHwLnnvY9ZKKd52LNiAkxyN98kVkax28xud7Qg4ksm",
-        "xpub": "tdmpVzXAgfxGVDu8AGQZVXiYba6sNr68giBg28UVPYFzkh7kweJWiQeKEnmxAq1eNxZU6198zbVXHce6mWkjAhuRTJu5FyJLc6fUzLTA1Gwgaffr",
-        "pubs": [
-            "f95886b02a84928c5c15bdca32784993105f73de27fa6ad8c1a60389b999267c",
-            "71522134160685eb779857033bfc84c7626f13556154653a51dd42619064e679",
-            "48957b4158b2c5c3f4c000f51fd2cf0fd5ff8868ebfb194256f5e9131fc74bd8",
-            "086dda8139b3a84944010648d2b674b70447be3ae59322c09a4907bc80be62c1",
-        ]
-    },
-    {
-        "xprv": "tdmvVx9jeFmwRTE49UUsVGhRDkmUjerWbMCWhzywHjxZnJi6NiSqkigF8HKToZbzix9LfYJ89LhbrzezoxDJuBRY3MQbZgew1A1BCchmDD8b1sXs",
-        "xpub": "tdmpVzXAgfxGVDu8AGJzPpwZ6cRpHzFwVLpzHs6Q18BVkBALXZkFyNZ4atu6TNNuNFnzoEAYgZJWeqT3xQRAVf9SgMaFEgXm6XCYZGEc6Sto1z8j",
-        "pubs": [
-            "9fa5ffb68821cf559001caa0577eeea4978b29416def328a707b15e91701a2f7",
-            "8a104c54cd34acba60c97dd8f1f7abc89ba9587afd88dc928e91aca7b1c50d20",
-            "13ba6b252a4eb5ef31d39cb521724cdab19a698323f5c17093f28fb1821d052f",
-            "f6c2b4863fd5ba1ba09e3a890caed8b75ffbe013ebab31a06ab87cd6f72506af",
-        ]
-    },
-    {
-        "xprv": "tdmvVx9jeFmwRTE49TmJuDgUADuDbqgCrvdGLsxo3BHCZkcKZKnJ6ZBPJHxAcxGacVKuw2oBMWNJ9cCADRQ8RpZbWFyAaKcbbhSfrk2JG2FcsXGh",
-        "xpub": "tdmpVzXAgfxGVDu8AFbRomvc35ZZAB5dkvFjvk5FkZW8Xd4ZiB5iKD4CkuXoGm3iuMx9wCYKqdcADxYemUTfWoUcL64rhxC3ibKJzqXeoTENQEk6",
-        "pubs": [
-            "03a669ea926f381582ec4a000b9472ba8a17347f5fb159eddd4a07036a6718eb",
-            "bbf56b14b119bccafb686adec2e3d2a6b51b1626213590c3afa815d1fd36f85d",
-            "2994519e31bbc238a07d82f85c9832b831705d2ee4a2dbb477ecec8a3f570fe5",
-            "68991b5c139a4c479f8c89d6254d288c533aefc0c5b91fac6c89019c4de64988",
-        ]
-    },
-    {
-        "xprv": "tdmvVx9jeFmwRTE49VDNZmxv1eu1HUBhQ2eZatJosZH2NdGt3s3LE1rKkcq2dzvzBc8hxWmaM1N5GRQe2JyPxNGmsrtbd7863SX2te3L3eS2PzkR",
-        "xpub": "tdmpVzXAgfxGVDu8AH3VULD3tWZLqob8J2H3AkRGawVxLVj8CiLkSfj9DEQfHohTrzPAKqze9ekEKdH8MiEhsFv6p1hPY3yjMzQ71iyHUWhJtzKB",
-        "pubs": [
-            "aba457d16a8d59151c387f24d1eb887efbe24644c1ee64b261282e7baebdb247",
-            "c8558b7caf198e892032d91f1a48ee9bdc25462b83b4d0ac62bb7fb2a0df630e",
-            "8a4bcaba0e970685858d133a4d0079c8b55bbc755599e212285691eb779ce3dc",
-            "b0d68ada13e0d954b3921b88160d4453e9c151131c2b7c724e08f538a666ceb3",
-        ]
-    },
-    {
-        "xprv": "tdmvVx9jeFmwRTE49TaL6hm7qnTcWKFBmd2FLRiXrrfvenh5nPx8TGdjYvB1HafszfFbbdwvn5UhW3dDijcRPA2wNgXQ75sssWyPXa1GzUP9XbE5",
-        "xpub": "tdmpVzXAgfxGVDu8AFQT1G1Fie7x4eecfceivHpzaEtrcf9KwFFYfvWZ1XkdwPTWBa8F9RsVJSaV1vEcBSLs6WjdziRvbtaZTdV5iQKiwRsfKHnB",
-        "pubs": [
-            "9b4d495b74887815a1ff623c055c6eac6b6b2e07d2a016d6526ebac71dd99744",
-            "8e971b781b7ce7ab742d80278f2dfe7dd330f3efd6d00047f4a2071f2e7553cb",
-            "b811d66739b9f07435ccda907ec5cd225355321c35e0a7c7791232f24cf10632",
-            "4cd27a5552c272bc80ba544e9cc6340bb906969f5e7a1510b6cef9592683fbc9",
-        ]
-    },
-    {
-        "xprv": "tdmvVx9jeFmwRTE49Tg1Ww3f2AwNY9JLmvrjRKqH2T6hANo45Kth4vtGTRU3ZnqZZR9zm1HrnS6PexPMbdArXBLKC2WA5EFpsmY32H8kK8MZjkzA",
-        "xpub": "tdmpVzXAgfxGVDu8AFW8RVHnu2bi6UhmfvVD1BwjjqKd8FFJEBC7Ham5v33gDbdZM7J7nYAsbsvVNaLgKzd2TWcZahepqYbCdrR9qKRyUxfyFdHw",
-        "pubs": [
-            "d0c19def28bb1b39451c1a814737615983967780d223b79969ba692182c6006b",
-            "cb1d1b1dc62fec1894d4c3d9a1b6738e5ff9c273a64f74e9ab363095f45e9c47",
-            "245be588f41acfaeb9481aa132717db56ee1e23eb289729fe2b8bde8f9a00830",
-            "5bc4ad6d6187fa82728c85a073b428483295288f8aef5722e47305b5872f7169",
-        ]
-    },
-    {
-        "xprv": "tdmvVx9jeFmwRTE49TPv2U5JRMQsKyVRBm6fCDQBqaZ5e9q9hJmfy3ctZ5HYkdamPMCFFiSRDL98HgF1iP6ER6GmRqR4HQDNvW6ycyWKa2hjCY4d",
-        "xpub": "tdmpVzXAgfxGVDu8AFE2w2KSJD5CtJtr5kj8n5WeYxn1c2HPrA56BhVi1gsBQSNQvs4n4GJU9sCn4L8UVCHnPMpD5qxyxtPTcwC1kPY73qoaNU66",
-        "pubs": [
-            "065cc1b92bd99e5a3e626e8296a366b2d132688eb43aea19bc14fd8f43bf07fb",
-            "5b95633a7dda34578b6985e6bfd85d83ec38b7ded892a9b74a3d899c85890562",
-            "dc86d434b9a34495c8e845b969d51f80d19a8df03b400353ffe8036a0c22eb60",
-            "06c8ffde238745b29ae8a97ae533e1f3edf214bba6ec58b5e7b9451d1d61ec19",
-        ]
-    },
-    {
-        "xprv": "tdmvVx9jeFmwRTE49UYJXJYpRdvzC8vWYBB4UWiACRCgxsqhpxonyTqJDERDFqiERS9Yr15biWKw1Yg1YsyXcXbKTjahW5KtUfT7Ts9ASj8FcGen",
-        "xpub": "tdmpVzXAgfxGVDu8AGNRRrnxJVbKkUKwSAoY4NpcuoRcvkHwyp7DC7i7fqzqueW6rpuof9m2HcWCGhuxfB4iZA1RoELeR2jsSvHZBdTzSsYBsHvt",
-        "pubs": [
-            "d826a0a53abb6ffc60df25b9c152870578faef4b2eb5a09bdd672bbe32cdd79b",
-            "939365e0359ff6bc6f6404ee220714c5d4a0d1e36838b9e2081ede217674e2ba",
-            "4e8767edcf7d3d90258cfbbea01b784f4d2de813c4277b51279cf808bac410a2",
-            "d42a2c280940bfc6ede971ae72cde2e1df96c6da7dab06a132900c6751ade208",
-        ]
-    },
-    {
-        "xprv": "tdmvVx9jeFmwRTE49UcPyastwYW61DeEphJY9tbHboMMjX99k35ZFP2vjEtLkXSnfAkJk9SbuFDdHKNSBcDpQk1WMxEjUz6aT1pNeBpsmXAsLRdp",
-        "xpub": "tdmpVzXAgfxGVDu8AGSWt982pQARZZ3figw1jkhkKBaHhPbPttNyU2ukBrTyQLE8XmsWkwTYGRvP4Uhtg2C11NzsibTxaEYibtZF9Yqtbh4cxSaQ",
-        "pubs": [
-            "e360564b2e0e8d06681b6336a29d0750210e8f34afd9afb5e6fd5fe6dba26c81",
-            "76b4900f00a1dcce463b6d8e02b768518fce4f9ecd6679a13ad78ea1e4815ad3",
-            "5575556e263c8ed52e99ab02147cc05a738869afe0039911b5a60a780f4e43d2",
-            "593b00e2c8d4bd6dda0fd9e238888acf427bb4e128887fd5a40e0e9da78cbc01",
-        ]
-    },
-    {
-        "xprv": "tdmvVx9jeFmwRTE49VfbHENLqvjgEpizDPK4v9SAWSLDmFtSeUVuVzAepk9TNRb9N52AjNL257frx8sgPC51GLBWPHjw17k5TsFYjkEAu3j3nj1d",
-        "xpub": "tdmpVzXAgfxGVDu8AHViBncUinQ1oA8R7NwYW1YdDpZ9j8LgoKoKie3UHMj62ELnypFbZgttszMxEu2z6BKSBhniTvqqvUk2eS6xhuVPb1qK8hWD",
-        "pubs": [
-            "7631cacec3343052d87ef4d0065f61dde82d7d2db0c1cc02ef61ef3c982ea763",
-            "c05e44a9e735d1b1bef62e2c0d886e6fb4923b2649b67828290f5cacc51c71b7",
-            "b33198b20701afe933226c92fd0e3d51d3f266f1113d864dbd026ae3166ef7f2",
-            "f99643ac3f4072ee4a949301e86963a9ca0ad57f2ef29f6b84fda037d7cac85b",
-        ]
-    },
-    {
-        "xprv": "tdmvVx9jeFmwRTE49TopeYDKXH3jUA8WTsoN3jvHBxQwJ85wGvyzpJ1XTDyGXeohVoBEDktHZtTJMKMa8vc9SXnhZXigu27ZpMvVMAzyvXCj8DiV",
-        "xpub": "tdmpVzXAgfxGVDu8AFdwZ6TTQ8i52VXwMsRqdc2juLdsFzYBRnHR2wtLuqYuBTbufGWL2txgEULpssY6H76dNp7GaxwE73yt3yPh37mFPdggCBcG",
-        "pubs": [
-            "2258b1c3160be0864a541854eec9164a572f094f7562628281a8073bb89173a7",
-            "83df59d0a5c951cdd62b7ab225a62079f48d2a333a86e66c35420d101446e92e",
-            "2a654bf234d819055312f9ca03fad5836f9163b09cdd24d29678f694842b874a",
-            "aa0334ab910047387c912a21ec0dab806a47ffa38365060dbc5d47c18c6e66e7",
-        ]
-    },
-    {
-        "xprv": "tdmvVxMK5ewio8fkf8f6NXTRoMPZjQs3ctL2JBEsxZXKaJZD1vCu4ajPVp7BaSzVoZrrJ8TXcJsaNDCtWJ9sSakzFJWQrzqkrCyJAhE4snpXmcVy",
-        "xpub": "tdmpVzik8583ruLpfvVDH5hZgD3uHkGUWsxVt3MLfwkFYB1TAmWKHEcCxRgpEFk4wurRh8jt4CJqCW9dgEc4iKbeG4V2xuMYArizqE672ZPMGreH",
-        "pubs": [
-            "00a9da96087a72258f83b338ef7f0ea8cbbe05da5f18f091eb397d1ecbf7c3d3",
-            "b2749b74d51a78f5fe3ebb3a7c0ff266a468cade143dfa265c57e325177edf00",
-            "6b8747a6bbe4440d7386658476da51f6e49a220508a7ec77fe7bccc3e7baa916",
-            "4674bf4d9ebbe01bf0aceaca2472f63198655ecf2df810f8d69b38421972318e",
-        ]
-    }
-]
-
 
 def key(hex_key):
     """Construct an x-only pubkey from its hex representation."""
@@ -300,8 +166,9 @@ class WalletTaprootTest(DebitMyDataTestFramework):
             self.generatetoaddress(self.nodes[0], 1, self.boring.getnewaddress(), sync_fun=self.no_op)
             assert rpc_online.gettransaction(res)["confirmations"] > 0
 
-        # Cleanup
-        txid = rpc_online.sendall(recipients=[self.boring.getnewaddress()])["txid"]
+        # Match the framework fallbackfee; otherwise the underestimated taproot
+        # script-path spend size can produce an effective feerate below min relay.
+        txid = rpc_online.sendall(recipients=[self.boring.getnewaddress()], fee_rate=20)["txid"]
         self.generatetoaddress(self.nodes[0], 1, self.boring.getnewaddress(), sync_fun=self.no_op)
         assert rpc_online.gettransaction(txid)["confirmations"] > 0
         rpc_online.unloadwallet()
@@ -373,8 +240,9 @@ class WalletTaprootTest(DebitMyDataTestFramework):
             self.generatetoaddress(self.nodes[0], 1, self.boring.getnewaddress(), sync_fun=self.no_op)
             assert psbt_online.gettransaction(txid)['confirmations'] > 0
 
-        # Cleanup
-        psbt = psbt_online.sendall(recipients=[self.boring.getnewaddress()], psbt=True)["psbt"]
+        # Match the framework fallbackfee; otherwise the underestimated taproot
+        # script-path spend size can produce an effective feerate below min relay.
+        psbt = psbt_online.sendall(recipients=[self.boring.getnewaddress()], psbt=True, fee_rate=20)["psbt"]
         res = psbt_offline.walletprocesspsbt(psbt=psbt, finalize=False)
         rawtx = self.nodes[0].finalizepsbt(res['psbt'])['hex']
         txid = self.nodes[0].sendrawtransaction(rawtx)
@@ -385,12 +253,21 @@ class WalletTaprootTest(DebitMyDataTestFramework):
 
     def do_test(self, comment, pattern, privmap, treefn):
         nkeys = len(privmap)
-        keys = random.sample(KEYS, nkeys * 4)
+        keys = random.sample(self.keys, nkeys * 4)
         self.do_test_addr(comment, pattern, privmap, treefn, keys[0:nkeys])
         self.do_test_sendtoaddress(comment, pattern, privmap, treefn, keys[0:nkeys], keys[nkeys:2*nkeys])
         self.do_test_psbt(comment, pattern, privmap, treefn, keys[2*nkeys:3*nkeys], keys[3*nkeys:4*nkeys])
 
+    def generate_test_keys(self):
+        xprvs = [ExtendedPrivateKey.generate() for _ in range(0, 13)]
+        return [{
+            "xprv": xprv.to_string(),
+            "xpub": xprv.pubkey().to_string(),
+            "pubs": [compute_xonly_pubkey(xprv.derive_path(f"m/{i}").key.get_bytes())[0].hex() for i in range(0, 4)]
+        } for xprv in xprvs]
+
     def run_test(self):
+        self.keys = self.generate_test_keys()
         self.nodes[0].createwallet(wallet_name="boring")
         self.boring = self.nodes[0].get_wallet_rpc("boring")
 

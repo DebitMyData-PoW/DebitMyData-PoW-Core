@@ -5,7 +5,7 @@
 #ifndef DEBITMYDATA_MAPPORT_H
 #define DEBITMYDATA_MAPPORT_H
 
-static constexpr bool DEFAULT_NATPMP = true;
+inline constexpr bool DEFAULT_NATPMP = true;
 
 void StartMapPort(bool enable);
 void InterruptMapPort();

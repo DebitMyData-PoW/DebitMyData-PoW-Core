@@ -12,7 +12,7 @@ import random
 # Parameters:
 
 # Aim for still working fine at some point in the future. [datetime]
-TIME = datetime(2028, 10, 10)
+TIME = datetime(2029, 4, 10)
 
 # Expected block interval. [timedelta]
 BLOCK_INTERVAL = timedelta(seconds=150)

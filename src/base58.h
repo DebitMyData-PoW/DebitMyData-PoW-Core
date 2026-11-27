@@ -14,8 +14,7 @@
 #ifndef DEBITMYDATA_BASE58_H
 #define DEBITMYDATA_BASE58_H
 
-#include <span.h>
-
+#include <span>
 #include <string>
 #include <vector>
 

@@ -19,32 +19,21 @@ function(setup_split_debug_script)
 endfunction()
 
 function(add_windows_deploy_target)
+  configure_file(${PROJECT_SOURCE_DIR}/cmake/script/GenerateWindowsInstaller.cmake.in ${PROJECT_BINARY_DIR}/GenerateWindowsInstaller.cmake USE_SOURCE_PERMISSIONS @ONLY)
   if(MINGW AND TARGET debitmydata AND TARGET debitmydata-qt AND TARGET debitmydatad AND TARGET debitmydata-cli AND TARGET debitmydata-tx AND TARGET debitmydata-wallet AND TARGET debitmydata-util AND TARGET test_debitmydata)
-    find_program(MAKENSIS_EXECUTABLE makensis)
-    if(NOT MAKENSIS_EXECUTABLE)
-      add_custom_target(deploy
-        COMMAND ${CMAKE_COMMAND} -E echo "Error: NSIS not found"
-      )
-      return()
-    endif()
-
-    # TODO: Consider replacing this code with the CPack NSIS Generator.
-    #       See https://cmake.org/cmake/help/latest/cpack_gen/nsis.html
-    include(GenerateSetupNsi)
-    generate_setup_nsi()
     add_custom_command(
       OUTPUT ${PROJECT_BINARY_DIR}/debitmydata-win64-setup.exe
-      COMMAND ${CMAKE_COMMAND} -E make_directory ${PROJECT_BINARY_DIR}/release
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydata> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:debitmydata>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydata-qt> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:debitmydata-qt>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydatad> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:debitmydatad>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydata-cli> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:debitmydata-cli>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydata-tx> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:debitmydata-tx>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydata-wallet> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:debitmydata-wallet>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydata-util> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:debitmydata-util>
-      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:test_debitmydata> -o ${PROJECT_BINARY_DIR}/release/$<TARGET_FILE_NAME:test_debitmydata>
-      COMMAND ${MAKENSIS_EXECUTABLE} -V2 ${PROJECT_BINARY_DIR}/debitmydata-win64-setup.nsi
-      VERBATIM
+      WORKING_DIRECTORY ${PROJECT_BINARY_DIR}
+      COMMAND ${CMAKE_COMMAND} -E make_directory release
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydata> -o release/$<TARGET_FILE_NAME:debitmydata>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydata-qt> -o release/$<TARGET_FILE_NAME:debitmydata-qt>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydatad> -o release/$<TARGET_FILE_NAME:debitmydatad>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydata-cli> -o release/$<TARGET_FILE_NAME:debitmydata-cli>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydata-tx> -o release/$<TARGET_FILE_NAME:debitmydata-tx>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydata-wallet> -o release/$<TARGET_FILE_NAME:debitmydata-wallet>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:debitmydata-util> -o release/$<TARGET_FILE_NAME:debitmydata-util>
+      COMMAND ${CMAKE_STRIP} $<TARGET_FILE:test_debitmydata> -o release/$<TARGET_FILE_NAME:test_debitmydata>
+      COMMAND ${CMAKE_COMMAND} -D BIN_DIR=release -D LIBEXEC_DIR=release -P GenerateWindowsInstaller.cmake
     )
     add_custom_target(deploy DEPENDS ${PROJECT_BINARY_DIR}/debitmydata-win64-setup.exe)
   endif()

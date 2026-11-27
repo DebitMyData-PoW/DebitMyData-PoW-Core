@@ -1,6 +1,6 @@
 #!/sbin/openrc-run
 
-# backward compatibility for existing gentoo layout 
+# backward compatibility for existing gentoo layout
 #
 if [ -d "/var/lib/debitmydata/.debitmydata" ]; then
 	DEBITMYDATAD_DEFAULT_DATADIR="/var/lib/debitmydata/.debitmydata"
@@ -21,7 +21,7 @@ DEBITMYDATAD_OPTS="${DEBITMYDATAD_OPTS:-${DEBITMYDATA_OPTS}}"
 name="DebitMyData Core Daemon"
 description="DebitMyData cryptocurrency P2P network daemon"
 
-command="/usr/bin/debitmydatad"
+command="${DEBITMYDATAD_BIN}"
 command_args="-pid=\"${DEBITMYDATAD_PIDFILE}\" \
 		-conf=\"${DEBITMYDATAD_CONFIGFILE}\" \
 		-datadir=\"${DEBITMYDATAD_DATADIR}\" \
@@ -30,6 +30,7 @@ command_args="-pid=\"${DEBITMYDATAD_PIDFILE}\" \
 
 required_files="${DEBITMYDATAD_CONFIGFILE}"
 start_stop_daemon_args="-u ${DEBITMYDATAD_USER} \
+			-g ${DEBITMYDATAD_GROUP} \
 			-N ${DEBITMYDATAD_NICE} -w 2000"
 pidfile="${DEBITMYDATAD_PIDFILE}"
 

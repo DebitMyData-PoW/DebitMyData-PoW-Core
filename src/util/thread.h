@@ -6,7 +6,7 @@
 #define DEBITMYDATA_UTIL_THREAD_H
 
 #include <functional>
-#include <string>
+#include <string_view>
 
 namespace util {
 /**

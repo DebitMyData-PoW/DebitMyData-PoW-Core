@@ -1,0 +1,22 @@
+{
+  "chain": "testnet4",
+  "test_chain": true,
+  "genesis": "00000b934508e7221e665ce9d51a15fd60edb75a3c82f84e54eea61253e6696e",
+  "subsidy_halving_interval": 300000,
+  "pow": {
+    "limit": "00000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "target_spacing": 150,
+    "difficulty_retarget_interval": 8,
+    "mindiff_blocks": "yes"
+  },
+  "net": {
+    "default_port": 38556,
+    "magic": "b4c0f86d",
+    "dns_seeds": [
+      "dnsseedtestnet4.debitmydata.network."
+    ]
+  },
+  "addresses": {
+    "bech32_hrp": "td"
+  }
+}

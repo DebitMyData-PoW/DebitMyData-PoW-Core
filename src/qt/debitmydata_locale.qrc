@@ -49,6 +49,7 @@
         <file alias="ko">locale/debitmydata_ko.qm</file>
         <file alias="ku">locale/debitmydata_ku.qm</file>
         <file alias="ku_IQ">locale/debitmydata_ku_IQ.qm</file>
+        <file alias="la">locale/debitmydata_la.qm</file>
         <file alias="lt">locale/debitmydata_lt.qm</file>
         <file alias="lv">locale/debitmydata_lv.qm</file>
         <file alias="mi">locale/debitmydata_mi.qm</file>
@@ -91,8 +92,8 @@
         <file alias="uz@Cyrl">locale/debitmydata_uz@Cyrl.qm</file>
         <file alias="uz@Latn">locale/debitmydata_uz@Latn.qm</file>
         <file alias="ve">locale/debitmydata_ve.qm</file>
+        <file alias="vi">locale/debitmydata_vi.qm</file>
         <file alias="yi">locale/debitmydata_yi.qm</file>
-        <file alias="yo">locale/debitmydata_yo.qm</file>
         <file alias="yue">locale/debitmydata_yue.qm</file>
         <file alias="zh-Hans">locale/debitmydata_zh-Hans.qm</file>
         <file alias="zh-Hant">locale/debitmydata_zh-Hant.qm</file>

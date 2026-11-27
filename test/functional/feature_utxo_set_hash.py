@@ -68,8 +68,8 @@ class UTXOSetHashTest(DebitMyDataTestFramework):
         assert_equal(finalized[::-1].hex(), node_muhash)
 
         self.log.info("Test deterministic UTXO set hash results")
-        assert_equal(node.gettxoutsetinfo()['hash_serialized_3'], "2851e52e3181ee5f9c37cadb379312db6fb9e11140868ac8f1460567ebc9a421")
-        assert_equal(node.gettxoutsetinfo("muhash")['muhash'], "cff24efdcf722208f0a4c1228a027db64de8e5c01634a01db022020e95256c72")
+        assert_equal(node.gettxoutsetinfo()['hash_serialized_3'], "21757f1bd2c47c68bc76cabab7b849339a260e0a5e192a89c122816f11b06a9a")
+        assert_equal(node.gettxoutsetinfo("muhash")['muhash'], "8a8eb059fb118bd2b8e2a2d8534f3b2efbca998bef5f4c2649ae4bc291a9e1e5")
 
     def run_test(self):
         self.test_muhash_implementation()

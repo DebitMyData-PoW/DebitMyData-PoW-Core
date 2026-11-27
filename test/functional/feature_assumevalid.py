@@ -5,7 +5,7 @@
 """Test logic for skipping signature validation on old blocks.
 
 Test logic for skipping signature validation on blocks which we've assumed
-valid (https://github.com/DebitMyData-PoW/DebitMyData-PoW-Core/pull/9484)
+valid (https://github.com/bitcoin/bitcoin/pull/9484)
 
 We build a chain that includes an invalid signature for one of the transactions:
 
@@ -101,7 +101,7 @@ class AssumeValidTest(DebitMyDataTestFramework):
 
         # Create the first block with a coinbase output to our key
         height = 1
-        block = create_block(self.tip, create_coinbase(height, coinbase_pubkey), self.block_time)
+        block = create_block(self.tip, create_coinbase(height, coinbase_pubkey), ntime=self.block_time)
         self.blocks.append(block)
         self.block_time += 1
         block.solve()
@@ -112,7 +112,7 @@ class AssumeValidTest(DebitMyDataTestFramework):
 
         # Bury the block COINBASE_MATURITY deep so the coinbase output is spendable
         for _ in range(COINBASE_MATURITY):
-            block = create_block(self.tip, create_coinbase(height), self.block_time)
+            block = create_block(self.tip, height=height, ntime=self.block_time)
             block.solve()
             self.blocks.append(block)
             self.tip = block.hash_int
@@ -124,7 +124,7 @@ class AssumeValidTest(DebitMyDataTestFramework):
         tx.vin.append(CTxIn(COutPoint(self.block1.vtx[0].txid_int, 0), scriptSig=b""))
         tx.vout.append(CTxOut((REGTEST_BLOCK_REWARD - 1) * 100000000, CScript([OP_TRUE])))
 
-        invalid_block = create_block(self.tip, create_coinbase(height), self.block_time, txlist=[tx])
+        invalid_block = create_block(self.tip, height=height, ntime=self.block_time, txlist=[tx])
         self.block_time += 1
         invalid_block.solve()
         self.blocks.append(invalid_block)
@@ -134,7 +134,7 @@ class AssumeValidTest(DebitMyDataTestFramework):
 
         # Bury the assumed valid block two weeks deep
         for _ in range(BURY_DEPTH):
-            block = create_block(self.tip, create_coinbase(height), self.block_time)
+            block = create_block(self.tip, height=height, ntime=self.block_time)
             block.solve()
             self.blocks.append(block)
             self.tip = block.hash_int
@@ -207,7 +207,7 @@ class AssumeValidTest(DebitMyDataTestFramework):
         second_chain = []
         # Longer than the assumevalid chain sent below.
         for _ in range(INVALID_HEIGHT + 48):
-            block = create_block(second_chain_tip, create_coinbase(second_chain_height), second_chain_time)
+            block = create_block(second_chain_tip, height=second_chain_height, ntime=second_chain_time)
             block.solve()
             second_chain.append(block)
             second_chain_tip, second_chain_time, second_chain_height = block.hash_int, second_chain_time + 1, second_chain_height + 1
@@ -224,7 +224,7 @@ class AssumeValidTest(DebitMyDataTestFramework):
         self.log.info("Send a block not in the assumevalid header chain to node4.")
         genesis_hash = self.nodes[4].getbestblockhash()
         genesis_time = self.nodes[4].getblock(genesis_hash)['time']
-        alt1 = create_block(int(genesis_hash, 16), create_coinbase(1), genesis_time + 2)
+        alt1 = create_block(int(genesis_hash, 16), height=1, ntime=genesis_time + 2)
         alt1.solve()
         p2p4 = self.nodes[4].add_p2p_connection(BaseNode())
         p2p4.send_header_for_blocks(self.blocks[0:INVALID_HEIGHT + 1])

@@ -29,7 +29,15 @@
     #endif
 #endif
 
-/* Warning attributes */
+/**
+ * DEBITMYDATAKERNEL_WARN_UNUSED_RESULT is a compiler attribute used to indicate
+ * that ignoring a function's return value is almost certainly a bug.
+ *
+ * It is used in cases such as a resource leak (e.g. an owning handle returned
+ * by a *_create or *_copy function), or when the returned value is itself an
+ * error/status code. It is not used merely because discarding the result is
+ * wasteful, e.g. on getters or predicates.
+ */
 #if defined(__GNUC__)
     #define DEBITMYDATAKERNEL_WARN_UNUSED_RESULT __attribute__((__warn_unused_result__))
 #else
@@ -112,6 +120,12 @@ extern "C" {
  * object.
  *
  * Array lengths follow the pointer argument they describe.
+ *
+ * @section types Type conventions
+ *
+ * Fixed-width integer types (e.g. int32_t, uint32_t) are used for data values
+ * such as heights. Plain int and unsigned int are used for boolean-like values
+ * and flags.
  */
 
 /**
@@ -226,10 +240,23 @@ typedef struct dmdk_Block dmdk_Block;
 typedef struct dmdk_BlockValidationState dmdk_BlockValidationState;
 
 /**
+ * Opaque data structure for holding the Consensus Params.
+ */
+typedef struct dmdk_ConsensusParams dmdk_ConsensusParams;
+
+/**
  * Opaque data structure for holding the currently known best-chain associated
  * with a chainstate.
  */
 typedef struct dmdk_Chain dmdk_Chain;
+
+/**
+ * Opaque data structure for holding the state of a transaction during validation.
+ *
+ * Contains information indicating whether validation was successful, and if not
+ * which step during transaction validation failed.
+ */
+typedef struct dmdk_TxValidationState dmdk_TxValidationState;
 
 /**
  * Opaque data structure for holding a block's spent outputs.
@@ -271,9 +298,16 @@ typedef struct dmdk_BlockHash dmdk_BlockHash;
 /**
  * Opaque data structure for holding a transaction input.
  *
- * Holds information on the @ref dmdk_TransactionOutPoint held within.
+ * Holds information on the @ref dmdk_TransactionOutPoint, @ref dmdk_WitnessStack and script_sig held within.
  */
 typedef struct dmdk_TransactionInput dmdk_TransactionInput;
+
+/**
+ * Opaque data structure for holding a witness stack.
+ *
+ * Holds a sequence of witness stack items.
+ */
+typedef struct dmdk_WitnessStack dmdk_WitnessStack;
 
 /**
  * Opaque data structure for holding a transaction out point.
@@ -350,6 +384,8 @@ typedef void (*dmdk_ValidationInterfaceBlockDisconnected)(void* user_data, dmdk_
 
 /**
  * Function signature for serializing data.
+ *
+ * Returns 0 to indicate success.
  */
 typedef int (*dmdk_WriteBytes)(const void* bytes, size_t size, void* userdata);
 
@@ -375,6 +411,25 @@ typedef uint32_t dmdk_BlockValidationResult;
 #define dmdk_BlockValidationResult_INVALID_PREV ((dmdk_BlockValidationResult)(6))    //!< A block this one builds on is invalid
 #define dmdk_BlockValidationResult_TIME_FUTURE ((dmdk_BlockValidationResult)(7))     //!< block timestamp was > 2 hours in the future (or our clock is bad)
 #define dmdk_BlockValidationResult_HEADER_LOW_WORK ((dmdk_BlockValidationResult)(8)) //!< the block header may be on a too-little-work chain
+
+/**
+ * Indicates the reason why a transaction failed validation. The subset of
+ * values reachable depends on which validation function was used.
+ */
+typedef uint32_t dmdk_TxValidationResult;
+#define dmdk_TxValidationResult_UNSET               ((dmdk_TxValidationResult)(0))  //!< initial value. Tx has not yet been rejected
+#define dmdk_TxValidationResult_CONSENSUS           ((dmdk_TxValidationResult)(1))  //!< invalid by consensus rules
+#define dmdk_TxValidationResult_INPUTS_NOT_STANDARD ((dmdk_TxValidationResult)(2))  //!< inputs (covered by txid) failed policy rules
+#define dmdk_TxValidationResult_NOT_STANDARD        ((dmdk_TxValidationResult)(3))  //!< otherwise didn't meet local policy rules
+#define dmdk_TxValidationResult_MISSING_INPUTS      ((dmdk_TxValidationResult)(4))  //!< transaction was missing some of its inputs
+#define dmdk_TxValidationResult_PREMATURE_SPEND     ((dmdk_TxValidationResult)(5))  //!< transaction spends a coinbase too early, or violates locktime/sequence locks
+#define dmdk_TxValidationResult_WITNESS_MUTATED     ((dmdk_TxValidationResult)(6))  //!< witness may have been malleated or is prior to SegWit activation
+#define dmdk_TxValidationResult_WITNESS_STRIPPED    ((dmdk_TxValidationResult)(7))  //!< transaction is missing a witness
+#define dmdk_TxValidationResult_CONFLICT            ((dmdk_TxValidationResult)(8))  //!< tx already in mempool or conflicts with a tx in the chain
+#define dmdk_TxValidationResult_MEMPOOL_POLICY      ((dmdk_TxValidationResult)(9))  //!< violated mempool's fee/size/descendant/RBF/etc limits
+#define dmdk_TxValidationResult_NO_MEMPOOL          ((dmdk_TxValidationResult)(10)) //!< this node does not have a mempool so can't validate the transaction
+#define dmdk_TxValidationResult_RECONSIDERABLE      ((dmdk_TxValidationResult)(11)) //!< fails some policy, but might be acceptable if submitted in a (different) package
+#define dmdk_TxValidationResult_UNKNOWN             ((dmdk_TxValidationResult)(12)) //!< transaction was not validated because package failed
 
 /**
  * Holds the validation interface callbacks. The user data pointer may be used
@@ -493,6 +548,40 @@ typedef uint8_t dmdk_ChainType;
 #define dmdk_ChainType_SIGNET ((dmdk_ChainType)(3))
 #define dmdk_ChainType_REGTEST ((dmdk_ChainType)(4))
 
+/** @name TxValidationState
+ *  Introspection for transaction validation state.
+ */
+///@{
+
+/**
+ * Create a new dmdk_TxValidationState.
+ */
+DEBITMYDATAKERNEL_API dmdk_TxValidationState* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_tx_validation_state_create();
+
+/**
+ * Returns the validation mode from an opaque dmdk_TxValidationState pointer.
+ */
+DEBITMYDATAKERNEL_API dmdk_ValidationMode dmdk_tx_validation_state_get_validation_mode(
+    const dmdk_TxValidationState* state) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+
+/**
+ * Returns the validation result from an opaque dmdk_TxValidationState pointer.
+ *
+ * dmdk_transaction_check currently produces only dmdk_TxValidationResult_UNSET
+ * for valid transactions and dmdk_TxValidationResult_CONSENSUS for invalid
+ * ones. Other values remain exposed for forward compatibility with higher-level
+ * validation entry points.
+ */
+DEBITMYDATAKERNEL_API dmdk_TxValidationResult dmdk_tx_validation_state_get_tx_validation_result(
+    const dmdk_TxValidationState* state) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+
+/**
+ * Destroy the dmdk_TxValidationState.
+ */
+DEBITMYDATAKERNEL_API void dmdk_tx_validation_state_destroy(dmdk_TxValidationState* state);
+
+///@}
+
 /** @name Transaction
  * Functions for working with transactions.
  */
@@ -528,7 +617,7 @@ DEBITMYDATAKERNEL_API dmdk_Transaction* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmd
  *                        passed back through the writer callback.
  * @return                0 on success.
  */
-DEBITMYDATAKERNEL_API int dmdk_transaction_to_bytes(
+DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_to_bytes(
     const dmdk_Transaction* transaction,
     dmdk_WriteBytes writer,
     void* user_data) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2);
@@ -539,7 +628,7 @@ DEBITMYDATAKERNEL_API int dmdk_transaction_to_bytes(
  * @param[in] transaction Non-null.
  * @return                The number of outputs.
  */
-DEBITMYDATAKERNEL_API size_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_count_outputs(
+DEBITMYDATAKERNEL_API size_t dmdk_transaction_count_outputs(
     const dmdk_Transaction* transaction) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -551,7 +640,7 @@ DEBITMYDATAKERNEL_API size_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transacti
  * @param[in] output_index The index of the transaction output to be retrieved.
  * @return                 The transaction output
  */
-DEBITMYDATAKERNEL_API const dmdk_TransactionOutput* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_get_output_at(
+DEBITMYDATAKERNEL_API const dmdk_TransactionOutput* dmdk_transaction_get_output_at(
     const dmdk_Transaction* transaction, size_t output_index) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -563,7 +652,7 @@ DEBITMYDATAKERNEL_API const dmdk_TransactionOutput* DEBITMYDATAKERNEL_WARN_UNUSE
  * @param[in] input_index The index of the transaction input to be retrieved.
  * @return                 The transaction input
  */
-DEBITMYDATAKERNEL_API const dmdk_TransactionInput* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_get_input_at(
+DEBITMYDATAKERNEL_API const dmdk_TransactionInput* dmdk_transaction_get_input_at(
     const dmdk_Transaction* transaction, size_t input_index) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -572,7 +661,16 @@ DEBITMYDATAKERNEL_API const dmdk_TransactionInput* DEBITMYDATAKERNEL_WARN_UNUSED
  * @param[in] transaction Non-null.
  * @return                The number of inputs.
  */
-DEBITMYDATAKERNEL_API size_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_count_inputs(
+DEBITMYDATAKERNEL_API size_t dmdk_transaction_count_inputs(
+    const dmdk_Transaction* transaction) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+
+/**
+ * @brief Get a transaction's nLockTime value.
+ *
+ * @param[in] transaction Non-null.
+ * @return                The nLockTime value.
+ */
+DEBITMYDATAKERNEL_API uint32_t dmdk_transaction_get_locktime(
     const dmdk_Transaction* transaction) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -582,8 +680,28 @@ DEBITMYDATAKERNEL_API size_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transacti
  * @param[in] transaction Non-null.
  * @return                The txid.
  */
-DEBITMYDATAKERNEL_API const dmdk_Txid* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_get_txid(
+DEBITMYDATAKERNEL_API const dmdk_Txid* dmdk_transaction_get_txid(
     const dmdk_Transaction* transaction) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+
+/**
+ * @brief Run context-free consensus validation on a dmdk_Transaction.
+ *
+ * Performs basic structural consensus checks (consensus/tx_check::CheckTransaction)
+ * without requiring blockchain state.
+ *
+ * @param[in]  tx               Non-null, the transaction to validate.
+ * @param[out] validation_state Non-null, previously created with
+ *                              dmdk_tx_validation_state_create.
+ *                              Overwritten in-place with the validation
+ *                              result.
+ * @return                      1 if valid, 0 if invalid.
+ * @note                        Only dmdk_TxValidationResult_UNSET and
+ *                              dmdk_TxValidationResult_CONSENSUS are
+ *                              reachable via this function.
+ */
+DEBITMYDATAKERNEL_API int dmdk_transaction_check(
+    const dmdk_Transaction* tx,
+    dmdk_TxValidationState* validation_state) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2);
 
 /**
  * Destroy the transaction.
@@ -685,7 +803,7 @@ DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_script_pubke
  *                          passed back through the writer callback.
  * @return                  0 on success.
  */
-DEBITMYDATAKERNEL_API int dmdk_script_pubkey_to_bytes(
+DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_script_pubkey_to_bytes(
     const dmdk_ScriptPubkey* script_pubkey,
     dmdk_WriteBytes writer,
     void* user_data) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2);
@@ -721,7 +839,7 @@ DEBITMYDATAKERNEL_API dmdk_TransactionOutput* DEBITMYDATAKERNEL_WARN_UNUSED_RESU
  * @param[in] transaction_output Non-null.
  * @return                       The script pubkey.
  */
-DEBITMYDATAKERNEL_API const dmdk_ScriptPubkey* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_output_get_script_pubkey(
+DEBITMYDATAKERNEL_API const dmdk_ScriptPubkey* dmdk_transaction_output_get_script_pubkey(
     const dmdk_TransactionOutput* transaction_output) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -730,7 +848,7 @@ DEBITMYDATAKERNEL_API const dmdk_ScriptPubkey* DEBITMYDATAKERNEL_WARN_UNUSED_RES
  * @param[in] transaction_output Non-null.
  * @return                       The amount.
  */
-DEBITMYDATAKERNEL_API int64_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_output_get_amount(
+DEBITMYDATAKERNEL_API int64_t dmdk_transaction_output_get_amount(
     const dmdk_TransactionOutput* transaction_output) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -849,9 +967,32 @@ DEBITMYDATAKERNEL_API dmdk_ChainParameters* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT
     dmdk_ChainType chain_type);
 
 /**
+ * @brief Create a signet chain parameters struct with a user-provided
+ * challenge.
+ *
+ * @param[in] challenge     The signet challenge value. Blocks must satisfy it in
+ *                          order to be valid.
+ * @param[in] challenge_len The length of the signet challenge.
+ * @return                  An allocated chain parameters opaque struct.
+ */
+DEBITMYDATAKERNEL_API dmdk_ChainParameters* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chain_parameters_create_signet(
+    const void* challenge, size_t challenge_len);
+
+/**
  * Copy the chain parameters.
  */
 DEBITMYDATAKERNEL_API dmdk_ChainParameters* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chain_parameters_copy(
+    const dmdk_ChainParameters* chain_parameters) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+
+/**
+ * @brief Get dmdk_ConsensusParams from dmdk_ChainParameters. The returned
+ * dmdk_ConsensusParams pointer is valid only for the lifetime of the
+ * dmdk_ChainParameters object and must not be destroyed by the caller.
+ *
+ * @param[in] chain_parameters  Non-null.
+ * @return                      The dmdk_ConsensusParams.
+ */
+DEBITMYDATAKERNEL_API const dmdk_ConsensusParams* dmdk_chain_parameters_get_consensus_params(
     const dmdk_ChainParameters* chain_parameters) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -966,7 +1107,7 @@ DEBITMYDATAKERNEL_API void dmdk_context_destroy(dmdk_Context* context);
  * @param[in] block_tree_entry Non-null.
  * @return                     The previous block tree entry, or null on error or if the current block tree entry is the genesis block.
  */
-DEBITMYDATAKERNEL_API const dmdk_BlockTreeEntry* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_tree_entry_get_previous(
+DEBITMYDATAKERNEL_API const dmdk_BlockTreeEntry* dmdk_block_tree_entry_get_previous(
     const dmdk_BlockTreeEntry* block_tree_entry) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -984,7 +1125,7 @@ DEBITMYDATAKERNEL_API dmdk_BlockHeader* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmd
  * @param[in] block_tree_entry Non-null.
  * @return                     The block height.
  */
-DEBITMYDATAKERNEL_API int32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_tree_entry_get_height(
+DEBITMYDATAKERNEL_API int32_t dmdk_block_tree_entry_get_height(
     const dmdk_BlockTreeEntry* block_tree_entry) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -993,7 +1134,7 @@ DEBITMYDATAKERNEL_API int32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_tr
  * @param[in] block_tree_entry Non-null.
  * @return                     The block hash.
  */
-DEBITMYDATAKERNEL_API const dmdk_BlockHash* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_tree_entry_get_block_hash(
+DEBITMYDATAKERNEL_API const dmdk_BlockHash* dmdk_block_tree_entry_get_block_hash(
     const dmdk_BlockTreeEntry* block_tree_entry) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1004,8 +1145,19 @@ DEBITMYDATAKERNEL_API const dmdk_BlockHash* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT
  * @param[in] entry2 Non-null.
  * @return           1 if the block tree entries are equal, 0 otherwise.
  */
-DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_tree_entry_equals(
+DEBITMYDATAKERNEL_API int dmdk_block_tree_entry_equals(
     const dmdk_BlockTreeEntry* entry1, const dmdk_BlockTreeEntry* entry2) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2);
+
+/**
+ * @brief Return the ancestor of a dmdk_BlockTreeEntry at the given height.
+ *
+ * @param[in] block_tree_entry Non-null.
+ * @param[in] height           The height of the requested ancestor.
+ * @return                     The ancestor at the given height.
+ */
+DEBITMYDATAKERNEL_API const dmdk_BlockTreeEntry* dmdk_block_tree_entry_get_ancestor(
+    const dmdk_BlockTreeEntry* block_tree_entry,
+    int32_t height) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 ///@}
 
@@ -1019,12 +1171,11 @@ DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_tree_e
  *
  * @param[in] context          Non-null, the created options and through it the chainstate manager will
  *                             associate with this kernel context for the duration of their lifetimes.
- * @param[in] data_directory   Non-null, non-empty path string of the directory containing the
- *                             chainstate data. If the directory does not exist yet, it will be
- *                             created.
- * @param[in] blocks_directory Non-null, non-empty path string of the directory containing the block
- *                             data. If the directory does not exist yet, it will be created.
- * @return                     The allocated chainstate manager options, or null on error.
+ * @param[in] data_directory   Path string of the directory containing the chainstate data. If the directory
+ *                             does not exist yet, it will be created.
+ * @param[in] blocks_directory Path string of the directory containing the block data. If the directory
+ *                             does not exist yet, it will be created.
+ * @return                     The allocated chainstate manager options, or null on error (e.g. if a path is invalid).
  */
 DEBITMYDATAKERNEL_API dmdk_ChainstateManagerOptions* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chainstate_manager_options_create(
     const dmdk_Context* context,
@@ -1046,6 +1197,22 @@ DEBITMYDATAKERNEL_API void dmdk_chainstate_manager_options_set_worker_threads_nu
     int worker_threads) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
+ * @brief Set the total database cache used by the chainstate manager.
+ *
+ * The total cache is split internally between the block tree database,
+ * chainstate database, and in-memory coins cache. If this function is not
+ * called, the total cache defaults to 450 MiB.
+ *
+ * @param[in] chainstate_manager_options Non-null, options to be set.
+ * @param[in] database_cache_bytes       The total database cache size in bytes. Values below 4 MiB are rejected.
+ *                                       On 32-bit systems, values above 1 GiB are also rejected.
+ * @return                               0 if the set was successful, non-zero if the set failed.
+ */
+DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chainstate_manager_options_set_database_cache_bytes(
+    dmdk_ChainstateManagerOptions* chainstate_manager_options,
+    uint64_t database_cache_bytes) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+
+/**
  * @brief Sets wipe db in the options. In combination with calling
  * @ref dmdk_chainstate_manager_import_blocks this triggers either a full reindex,
  * or a reindex of just the chainstate database.
@@ -1054,6 +1221,8 @@ DEBITMYDATAKERNEL_API void dmdk_chainstate_manager_options_set_worker_threads_nu
  * @param[in] wipe_block_tree_db         Set wipe block tree db. Should only be 1 if wipe_chainstate_db is 1 too.
  * @param[in] wipe_chainstate_db         Set wipe chainstate db.
  * @return                               0 if the set was successful, non-zero if the set failed.
+ * @note                                 When a wipe is set, the caller must invoke @ref dmdk_chainstate_manager_import_blocks
+ *                                       on the resulting chainstate manager before using it for anything else.
  */
 DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chainstate_manager_options_set_wipe_dbs(
     dmdk_ChainstateManagerOptions* chainstate_manager_options,
@@ -1108,9 +1277,9 @@ DEBITMYDATAKERNEL_API dmdk_ChainstateManager* DEBITMYDATAKERNEL_WARN_UNUSED_RESU
  * known cumulative proof of work.
  *
  * @param[in] chainstate_manager Non-null.
- * @return                       The dmdk_BlockTreeEntry.
+ * @return                       The dmdk_BlockTreeEntry, or null if no block headers have been loaded.
  */
-DEBITMYDATAKERNEL_API const dmdk_BlockTreeEntry* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chainstate_manager_get_best_entry(
+DEBITMYDATAKERNEL_API const dmdk_BlockTreeEntry* dmdk_chainstate_manager_get_best_entry(
     const dmdk_ChainstateManager* chainstate_manager) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1118,13 +1287,11 @@ DEBITMYDATAKERNEL_API const dmdk_BlockTreeEntry* DEBITMYDATAKERNEL_WARN_UNUSED_R
  *
  * @param[in] chainstate_manager        Non-null.
  * @param[in] header                    Non-null dmdk_BlockHeader to be validated.
- * @param[out] block_validation_state   The result of the dmdk_BlockHeader validation.
- * @return                              0 if dmdk_BlockHeader processing completed successfully, non-zero on error.
+ * @return                              The dmdk_BlockValidationState containing validation result, or null on error.
  */
-DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chainstate_manager_process_block_header(
+DEBITMYDATAKERNEL_API dmdk_BlockValidationState* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chainstate_manager_process_block_header(
     dmdk_ChainstateManager* chainstate_manager,
-    const dmdk_BlockHeader* header,
-    dmdk_BlockValidationState* block_validation_state) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2, 3);
+    const dmdk_BlockHeader* header) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2);
 
 /**
  * @brief Triggers the start of a reindex if the wipe options were previously
@@ -1178,7 +1345,7 @@ DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chainstate_m
  * @param[in] chainstate_manager Non-null.
  * @return                       The chain.
  */
-DEBITMYDATAKERNEL_API const dmdk_Chain* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chainstate_manager_get_active_chain(
+DEBITMYDATAKERNEL_API const dmdk_Chain* dmdk_chainstate_manager_get_active_chain(
     const dmdk_ChainstateManager* chainstate_manager) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1189,7 +1356,7 @@ DEBITMYDATAKERNEL_API const dmdk_Chain* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmd
  * @return                       The block tree entry of the block with the passed in hash, or null if
  *                               the block hash is not found.
  */
-DEBITMYDATAKERNEL_API const dmdk_BlockTreeEntry* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chainstate_manager_get_block_tree_entry_by_hash(
+DEBITMYDATAKERNEL_API const dmdk_BlockTreeEntry* dmdk_chainstate_manager_get_block_tree_entry_by_hash(
     const dmdk_ChainstateManager* chainstate_manager,
     const dmdk_BlockHash* block_hash) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2);
 
@@ -1237,13 +1404,48 @@ DEBITMYDATAKERNEL_API dmdk_Block* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_bloc
 DEBITMYDATAKERNEL_API dmdk_Block* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_copy(
     const dmdk_Block* block) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
+/** Bitflags to control context-free block checks (optional). */
+typedef uint32_t dmdk_BlockCheckFlags;
+#define dmdk_BlockCheckFlags_BASE   ((dmdk_BlockCheckFlags)0)                                                        //!< run the base context-free block checks only
+#define dmdk_BlockCheckFlags_POW    ((dmdk_BlockCheckFlags)(1U << 0))                                                //!< run CheckProofOfWork via CheckBlockHeader
+#define dmdk_BlockCheckFlags_MERKLE ((dmdk_BlockCheckFlags)(1U << 1))                                                //!< verify merkle root (and mutation detection)
+#define dmdk_BlockCheckFlags_ALL    ((dmdk_BlockCheckFlags)(dmdk_BlockCheckFlags_POW | dmdk_BlockCheckFlags_MERKLE)) //!< enable all optional context-free block checks
+
+/**
+ * @brief Perform context-free validation checks on a dmdk_Block.
+ *
+ * Runs the base context-free block checks (size limits, coinbase structure,
+ * transaction checks, and sigop limits) using the supplied
+ * dmdk_ConsensusParams. The proof-of-work and merkle-root checks are optional
+ * and can be toggled via @p flags. Note that this does not include any
+ * transaction script, timestamps, order, or other checks that may require more
+ * context.
+ *
+ * @param[in]     block             Non-null, dmdk_Block to validate.
+ * @param[in]     consensus_params  Non-null, dmdk_ConsensusParams for validation.
+ * @param[in]     flags             Bitmask of dmdk_BlockCheckFlags controlling the
+ *                                  optional POW and merkle-root checks. Use
+ *                                  dmdk_BlockCheckFlags_BASE to run only the base
+ *                                  checks.
+ * @param[out]    validation_state  Non-null, previously created with
+ *                                  dmdk_block_validation_state_create.
+ *                                  Overwritten in-place with the validation
+ *                                  result.
+ * @return                          1 if the dmdk_Block passed the checks, 0 otherwise.
+ */
+DEBITMYDATAKERNEL_API int dmdk_block_check(
+    const dmdk_Block* block,
+    const dmdk_ConsensusParams* consensus_params,
+    dmdk_BlockCheckFlags flags,
+    dmdk_BlockValidationState* validation_state) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2, 4);
+
 /**
  * @brief Count the number of transactions contained in a block.
  *
  * @param[in] block Non-null.
  * @return          The number of transactions in the block.
  */
-DEBITMYDATAKERNEL_API size_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_count_transactions(
+DEBITMYDATAKERNEL_API size_t dmdk_block_count_transactions(
     const dmdk_Block* block) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1254,7 +1456,7 @@ DEBITMYDATAKERNEL_API size_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_cou
  * @param[in] transaction_index The index of the transaction to be retrieved.
  * @return                      The transaction.
  */
-DEBITMYDATAKERNEL_API const dmdk_Transaction* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_get_transaction_at(
+DEBITMYDATAKERNEL_API const dmdk_Transaction* dmdk_block_get_transaction_at(
     const dmdk_Block* block, size_t transaction_index) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1287,7 +1489,7 @@ DEBITMYDATAKERNEL_API dmdk_BlockHash* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_
  *                      passed back through the writer callback.
  * @return              0 on success.
  */
-DEBITMYDATAKERNEL_API int dmdk_block_to_bytes(
+DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_to_bytes(
     const dmdk_Block* block,
     dmdk_WriteBytes writer,
     void* user_data) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2);
@@ -1349,7 +1551,7 @@ DEBITMYDATAKERNEL_API void dmdk_block_validation_state_destroy(
  * @param[in] chain Non-null.
  * @return          The current height.
  */
-DEBITMYDATAKERNEL_API int32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chain_get_height(
+DEBITMYDATAKERNEL_API int32_t dmdk_chain_get_height(
     const dmdk_Chain* chain) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1361,9 +1563,9 @@ DEBITMYDATAKERNEL_API int32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chain_ge
  * @return                 The block tree entry at a certain height in the currently active chain, or null
  *                         if the height is out of bounds.
  */
-DEBITMYDATAKERNEL_API const dmdk_BlockTreeEntry* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chain_get_by_height(
+DEBITMYDATAKERNEL_API const dmdk_BlockTreeEntry* dmdk_chain_get_by_height(
     const dmdk_Chain* chain,
-    int block_height) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+    int32_t block_height) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
  * @brief Return true if the passed in chain contains the block tree entry.
@@ -1373,7 +1575,7 @@ DEBITMYDATAKERNEL_API const dmdk_BlockTreeEntry* DEBITMYDATAKERNEL_WARN_UNUSED_R
  * @return                     1 if the block_tree_entry is in the chain, 0 otherwise.
  *
  */
-DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_chain_contains(
+DEBITMYDATAKERNEL_API int dmdk_chain_contains(
     const dmdk_Chain* chain,
     const dmdk_BlockTreeEntry* block_tree_entry) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2);
 
@@ -1412,7 +1614,7 @@ DEBITMYDATAKERNEL_API dmdk_BlockSpentOutputs* DEBITMYDATAKERNEL_WARN_UNUSED_RESU
  * @param[in] block_spent_outputs Non-null.
  * @return                        The number of transaction spent outputs data in the block spent outputs.
  */
-DEBITMYDATAKERNEL_API size_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_spent_outputs_count(
+DEBITMYDATAKERNEL_API size_t dmdk_block_spent_outputs_count(
     const dmdk_BlockSpentOutputs* block_spent_outputs) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1424,7 +1626,7 @@ DEBITMYDATAKERNEL_API size_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_spe
  * @param[in] transaction_spent_outputs_index The index of the transaction spent outputs within the block spent outputs.
  * @return                                    A transaction spent outputs pointer.
  */
-DEBITMYDATAKERNEL_API const dmdk_TransactionSpentOutputs* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_spent_outputs_get_transaction_spent_outputs_at(
+DEBITMYDATAKERNEL_API const dmdk_TransactionSpentOutputs* dmdk_block_spent_outputs_get_transaction_spent_outputs_at(
     const dmdk_BlockSpentOutputs* block_spent_outputs,
     size_t transaction_spent_outputs_index) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
@@ -1456,7 +1658,7 @@ DEBITMYDATAKERNEL_API dmdk_TransactionSpentOutputs* DEBITMYDATAKERNEL_WARN_UNUSE
  * @param[in] transaction_spent_outputs Non-null
  * @return                              The number of spent transaction outputs for the transaction.
  */
-DEBITMYDATAKERNEL_API size_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_spent_outputs_count(
+DEBITMYDATAKERNEL_API size_t dmdk_transaction_spent_outputs_count(
     const dmdk_TransactionSpentOutputs* transaction_spent_outputs) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1469,7 +1671,7 @@ DEBITMYDATAKERNEL_API size_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transacti
  *                                      transaction spent outputs.
  * @return                              A coin pointer.
  */
-DEBITMYDATAKERNEL_API const dmdk_Coin* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_spent_outputs_get_coin_at(
+DEBITMYDATAKERNEL_API const dmdk_Coin* dmdk_transaction_spent_outputs_get_coin_at(
     const dmdk_TransactionSpentOutputs* transaction_spent_outputs,
     size_t coin_index) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
@@ -1501,13 +1703,93 @@ DEBITMYDATAKERNEL_API dmdk_TransactionInput* DEBITMYDATAKERNEL_WARN_UNUSED_RESUL
  * @param[in] transaction_input Non-null.
  * @return                      The transaction out point.
  */
-DEBITMYDATAKERNEL_API const dmdk_TransactionOutPoint* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_input_get_out_point(
+DEBITMYDATAKERNEL_API const dmdk_TransactionOutPoint* dmdk_transaction_input_get_out_point(
     const dmdk_TransactionInput* transaction_input) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+
+/**
+ * @brief Get a transaction input's nSequence value.
+ *
+ * @param[in] transaction_input Non-null.
+ * @return                      The nSequence value.
+ */
+DEBITMYDATAKERNEL_API uint32_t dmdk_transaction_input_get_sequence(
+    const dmdk_TransactionInput* transaction_input) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+
+/**
+ * @brief Get the witness stack of a transaction input. The returned witness
+ * stack is not owned and depends on the lifetime of the transaction input.
+ *
+ * @param[in] transaction_input Non-null.
+ * @return                      The witness stack.
+ */
+DEBITMYDATAKERNEL_API const dmdk_WitnessStack* dmdk_transaction_input_get_witness_stack(
+    const dmdk_TransactionInput* transaction_input) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+
+/**
+ * @brief Serialize the script sig of a transaction input through the passed
+ * in callback.
+ *
+ * @param[in] transaction_input Non-null.
+ * @param[in] writer            Non-null, function pointer for writing bytes.
+ * @param[in] user_data         Nullable, passed back through the writer callback.
+ * @return                      The return value of the writer.
+ */
+DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_input_get_script_sig(
+    const dmdk_TransactionInput* transaction_input,
+    dmdk_WriteBytes writer,
+    void* user_data) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2);
 
 /**
  * Destroy the transaction input.
  */
 DEBITMYDATAKERNEL_API void dmdk_transaction_input_destroy(dmdk_TransactionInput* transaction_input);
+
+///@}
+
+/** @name Witness Stack
+ * Functions for working with witness stacks.
+ */
+///@{
+
+/**
+ * @brief Return the number of items in a witness stack.
+ *
+ * @param[in] witness_stack Non-null.
+ * @return                  The number of witness stack items.
+ */
+DEBITMYDATAKERNEL_API size_t dmdk_witness_stack_count_items(
+    const dmdk_WitnessStack* witness_stack) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+
+/**
+ * @brief Serialize a witness stack item at a given index through the passed in
+ * callback.
+ *
+ * @param[in] witness_stack Non-null.
+ * @param[in] index         Index of the item in the witness stack.
+ * @param[in] writer        Non-null, function pointer for writing bytes.
+ * @param[in] user_data     Nullable, passed back through the writer callback.
+ * @return                  The return value of the writer.
+ * @pre                    index < dmdk_witness_stack_count_items(witness_stack)
+ */
+DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_witness_stack_get_item_at(
+    const dmdk_WitnessStack* witness_stack,
+    size_t index,
+    dmdk_WriteBytes writer,
+    void* user_data) DEBITMYDATAKERNEL_ARG_NONNULL(1, 3);
+
+/**
+ * @brief Copy a witness stack.
+ *
+ * @param[in] witness_stack Non-null.
+ * @return                  The copied witness stack.
+ */
+DEBITMYDATAKERNEL_API dmdk_WitnessStack* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_witness_stack_copy(
+    const dmdk_WitnessStack* witness_stack) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+
+/**
+ * Destroy the witness stack.
+ */
+DEBITMYDATAKERNEL_API void dmdk_witness_stack_destroy(dmdk_WitnessStack* witness_stack);
 
 ///@}
 
@@ -1531,7 +1813,7 @@ DEBITMYDATAKERNEL_API dmdk_TransactionOutPoint* DEBITMYDATAKERNEL_WARN_UNUSED_RE
  * @param[in] transaction_out_point Non-null.
  * @return                          The output index.
  */
-DEBITMYDATAKERNEL_API uint32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_out_point_get_index(
+DEBITMYDATAKERNEL_API uint32_t dmdk_transaction_out_point_get_index(
     const dmdk_TransactionOutPoint* transaction_out_point) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1541,7 +1823,7 @@ DEBITMYDATAKERNEL_API uint32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transac
  * @param[in] transaction_out_point Non-null.
  * @return                          The txid.
  */
-DEBITMYDATAKERNEL_API const dmdk_Txid* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_transaction_out_point_get_txid(
+DEBITMYDATAKERNEL_API const dmdk_Txid* dmdk_transaction_out_point_get_txid(
     const dmdk_TransactionOutPoint* transaction_out_point) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1572,7 +1854,7 @@ DEBITMYDATAKERNEL_API dmdk_Txid* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_txid_
  * @param[in] txid2 Non-null.
  * @return          0 if the txid is not equal.
  */
-DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_txid_equals(
+DEBITMYDATAKERNEL_API int dmdk_txid_equals(
     const dmdk_Txid* txid1, const dmdk_Txid* txid2) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2);
 
 /**
@@ -1588,8 +1870,6 @@ DEBITMYDATAKERNEL_API void dmdk_txid_to_bytes(
  * Destroy the txid.
  */
 DEBITMYDATAKERNEL_API void dmdk_txid_destroy(dmdk_Txid* txid);
-
-///@}
 
 ///@}
 
@@ -1614,7 +1894,7 @@ DEBITMYDATAKERNEL_API dmdk_Coin* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_coin_
  * @param[in] coin Non-null.
  * @return         The block height of the coin.
  */
-DEBITMYDATAKERNEL_API uint32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_coin_confirmation_height(
+DEBITMYDATAKERNEL_API uint32_t dmdk_coin_confirmation_height(
     const dmdk_Coin* coin) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1623,7 +1903,7 @@ DEBITMYDATAKERNEL_API uint32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_coin_co
  * @param[in] coin Non-null.
  * @return         1 if the coin is a coinbase coin, 0 otherwise.
  */
-DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_coin_is_coinbase(
+DEBITMYDATAKERNEL_API int dmdk_coin_is_coinbase(
     const dmdk_Coin* coin) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1633,7 +1913,7 @@ DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_coin_is_coin
  * @param[in] coin Non-null.
  * @return         A transaction output pointer.
  */
-DEBITMYDATAKERNEL_API const dmdk_TransactionOutput* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_coin_get_output(
+DEBITMYDATAKERNEL_API const dmdk_TransactionOutput* dmdk_coin_get_output(
     const dmdk_Coin* coin) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1661,7 +1941,7 @@ DEBITMYDATAKERNEL_API dmdk_BlockHash* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_
  * @param[in] hash2 Non-null.
  * @return          0 if the block hashes are not equal.
  */
-DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_hash_equals(
+DEBITMYDATAKERNEL_API int dmdk_block_hash_equals(
     const dmdk_BlockHash* hash1, const dmdk_BlockHash* hash2) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2);
 
 /**
@@ -1703,7 +1983,7 @@ DEBITMYDATAKERNEL_API void dmdk_block_hash_destroy(dmdk_BlockHash* block_hash);
  * @return                          dmdk_BlockHeader, or null on error.
  */
 DEBITMYDATAKERNEL_API dmdk_BlockHeader* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_header_create(
-    const void* raw_block_header, size_t raw_block_header_len);
+    const void* raw_block_header, size_t raw_block_header_len) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
  * @brief Copy a dmdk_BlockHeader.
@@ -1730,7 +2010,7 @@ DEBITMYDATAKERNEL_API dmdk_BlockHash* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_
  * @param[in] header    Non-null dmdk_BlockHeader
  * @return              Previous dmdk_BlockHash
  */
-DEBITMYDATAKERNEL_API const dmdk_BlockHash* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_header_get_prev_hash(
+DEBITMYDATAKERNEL_API const dmdk_BlockHash* dmdk_block_header_get_prev_hash(
     const dmdk_BlockHeader* header) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1739,7 +2019,7 @@ DEBITMYDATAKERNEL_API const dmdk_BlockHash* DEBITMYDATAKERNEL_WARN_UNUSED_RESULT
  * @param[in] header    Non-null dmdk_BlockHeader
  * @return              Block timestamp (Unix epoch seconds)
  */
-DEBITMYDATAKERNEL_API uint32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_header_get_timestamp(
+DEBITMYDATAKERNEL_API uint32_t dmdk_block_header_get_timestamp(
     const dmdk_BlockHeader* header) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1748,7 +2028,7 @@ DEBITMYDATAKERNEL_API uint32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_h
  * @param[in] header    Non-null dmdk_BlockHeader
  * @return              Difficulty target (compact format)
  */
-DEBITMYDATAKERNEL_API uint32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_header_get_bits(
+DEBITMYDATAKERNEL_API uint32_t dmdk_block_header_get_bits(
     const dmdk_BlockHeader* header) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1757,7 +2037,7 @@ DEBITMYDATAKERNEL_API uint32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_h
  * @param[in] header    Non-null dmdk_BlockHeader
  * @return              Block version
  */
-DEBITMYDATAKERNEL_API int32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_header_get_version(
+DEBITMYDATAKERNEL_API int32_t dmdk_block_header_get_version(
     const dmdk_BlockHeader* header) DEBITMYDATAKERNEL_ARG_NONNULL(1);
 
 /**
@@ -1766,13 +2046,46 @@ DEBITMYDATAKERNEL_API int32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_he
  * @param[in] header    Non-null dmdk_BlockHeader
  * @return              Nonce
  */
-DEBITMYDATAKERNEL_API uint32_t DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_header_get_nonce(
+DEBITMYDATAKERNEL_API uint32_t dmdk_block_header_get_nonce(
     const dmdk_BlockHeader* header) DEBITMYDATAKERNEL_ARG_NONNULL(1);
+
+/**
+ * @brief Serializes the dmdk_BlockHeader to bytes.
+ * This is consensus serialization that is also used for the P2P network.
+ *
+ * @param[in] header    Non-null.
+ * @param[out] output   The serialized block header (80 bytes).
+ * @return              0 on success.
+ */
+DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_block_header_to_bytes(
+    const dmdk_BlockHeader* header, unsigned char output[80]) DEBITMYDATAKERNEL_ARG_NONNULL(1, 2);
 
 /**
  * Destroy the dmdk_BlockHeader.
  */
 DEBITMYDATAKERNEL_API void dmdk_block_header_destroy(dmdk_BlockHeader* header);
+
+///@}
+
+/** @name Testing
+ * Functions intended for testing purposes only.
+ */
+///@{
+
+/**
+ * @brief Override the current time with a fixed timestamp for testing.
+ *
+ * Affects all kernel time reads globally. The caller is responsible
+ * for gating usage (e.g. restricting to regtest) if desired.
+ *
+ * The upper bound (4294967295) matches the maximum value of a block header
+ * timestamp.
+ *
+ * @param[in] timestamp Unix epoch seconds, or 0 to restore the system clock.
+ * @return              0 on success, non-zero if timestamp is outside the
+ *                      valid [0, 4294967295] range.
+ */
+DEBITMYDATAKERNEL_API int DEBITMYDATAKERNEL_WARN_UNUSED_RESULT dmdk_set_mock_time(int64_t timestamp);
 
 ///@}
 

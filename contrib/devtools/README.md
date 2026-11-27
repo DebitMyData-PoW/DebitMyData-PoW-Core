@@ -110,3 +110,18 @@ Example usage:
 
     cd .../src
     ../contrib/devtools/circular-dependencies.py {*,*/*,*/*/*}.{h,cpp}
+
+lwma-audit.py
+=============
+
+Checks the LWMA difficulty of every block of a synced mainnet node: it recomputes each block's
+nBits with the same 256-bit arithmetic as `src/pow.cpp` and compares it with the block's real
+nBits, then lists the blocks whose difficulty came from an overflow of LWMA's product (the case
+LWMAFixHeight corrects), and how far the current difficulty is from it. It only reads from the
+node, with its RPC cookie (or rpcuser/rpcpassword from its config file), and needs nothing but
+Python 3.
+
+Example usage, on the machine running the node:
+
+    contrib/devtools/lwma-audit.py
+    contrib/devtools/lwma-audit.py --datadir /path/to/datadir
