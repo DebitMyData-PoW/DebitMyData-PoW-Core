@@ -13,6 +13,7 @@ try:
     from bcc import BPF, USDT # type: ignore[import]
 except ImportError:
     pass
+from test_framework.blocktools import MIN_BLOCKS_TO_KEEP
 from test_framework.messages import COIN
 from test_framework.test_framework import DebitMyDataTestFramework
 from test_framework.util import (
@@ -417,7 +418,9 @@ class UTXOCacheTracepointTest(DebitMyDataTestFramework):
 
         self.log.info("prune blockchain to trigger a flush for pruning")
         expected_flushes.append({"mode": "NONE", "for_prune": True, "size": BLOCKS_TO_MINE})
-        self.nodes[0].pruneblockchain(315)
+        # Prune as far as allowed, past the first block file, which holds the cached chain: on
+        # DebitMyData that chain is 349 blocks long, so a fixed height such as 315 prunes nothing.
+        self.nodes[0].pruneblockchain(self.nodes[0].getblockcount() - MIN_BLOCKS_TO_KEEP)
 
         bpf.perf_buffer_poll(timeout=500)
         bpf.cleanup()
