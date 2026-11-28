@@ -249,6 +249,12 @@ class MiningMainnetTest(DebitMyDataTestFramework):
             prev_hash = node.getbestblockhash()
         assert_equal(node.getblockcount(), CHAIN_LENGTH)
 
+        self.log.info("getdeploymentinfo lists the LWMA overflow fix, not yet active on this chain")
+        fix = node.getdeploymentinfo()['deployments']['lwma_overflow_fix']
+        assert_equal(fix['type'], 'buried')
+        assert_equal(fix['active'], False)
+        assert_greater_than(fix['height'], CHAIN_LENGTH)  # mainnet's: far above this chain
+
         if self.options.gen_test_data:
             with open(path, 'w') as f:
                 json.dump({'timestamps': times[1:], 'nonces': nonces, 'min_difficulty_nonce': min_difficulty_nonce}, f, indent=0)

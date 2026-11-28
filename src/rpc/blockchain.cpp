@@ -1531,6 +1531,18 @@ const std::vector<RPCResult> RPCHelpForDeployment{
     }},
 };
 
+/** DebitMyData's LWMA overflow fix (version 1.4.0), enforced from consensus.LWMAFixHeight (0 on the
+ *  test networks, which apply it from their first block). */
+void LwmaOverflowFixDescPushBack(const CBlockIndex* blockindex, UniValue& softforks, const ChainstateManager& chainman)
+{
+    const int height{chainman.GetConsensus().LWMAFixHeight};
+    UniValue rv(UniValue::VOBJ);
+    rv.pushKV("type", "buried");
+    rv.pushKV("active", blockindex->nHeight + 1 >= height);
+    rv.pushKV("height", height);
+    softforks.pushKV("lwma_overflow_fix", std::move(rv));
+}
+
 UniValue DeploymentInfo(const CBlockIndex* blockindex, const ChainstateManager& chainman)
 {
     UniValue softforks(UniValue::VOBJ);
@@ -1539,6 +1551,7 @@ UniValue DeploymentInfo(const CBlockIndex* blockindex, const ChainstateManager& 
     SoftForkDescPushBack(blockindex, softforks, chainman, Consensus::DEPLOYMENT_CLTV);
     SoftForkDescPushBack(blockindex, softforks, chainman, Consensus::DEPLOYMENT_CSV);
     SoftForkDescPushBack(blockindex, softforks, chainman, Consensus::DEPLOYMENT_SEGWIT);
+    LwmaOverflowFixDescPushBack(blockindex, softforks, chainman);
     SoftForkDescPushBack(blockindex, softforks, chainman, Consensus::DEPLOYMENT_TESTDUMMY);
     return softforks;
 }
