@@ -228,7 +228,10 @@ class MiningMainnetTest(DebitMyDataTestFramework):
             assert_equal(info['next']['height'], height)
             assert_equal(info['next']['bits'], nbits_str(required))
             algorithm = "LwmaCalculateNextWorkRequired" if height >= LWMA_HEIGHT else "CalculateNextWorkRequired"
-            assert_equal(node.getdifficultyalgorithm()['current_algorithm'], algorithm)
+            info = node.getdifficultyalgorithm()
+            assert_equal(info['current_algorithm'], algorithm)
+            assert_greater_than(info['lwma_overflow_fix_height'], CHAIN_LENGTH)  # mainnet's: far above this chain
+            assert_equal(info['lwma_overflow_fix_active'], False)
             bits.append(required)
             if height == OVERFLOW_HEIGHT:
                 self.log.info("Before LWMAFixHeight, the overflow's difficulty is required: not the minimum")

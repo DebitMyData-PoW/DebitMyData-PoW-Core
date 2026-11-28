@@ -3672,7 +3672,9 @@ static RPCMethod getdifficultyalgorithm()
                       {},
                       RPCResult{RPCResult::Type::OBJ, "", "",
                           {
-                              {RPCResult::Type::STR, "current_algorithm", "The active difficulty algorithm"}
+                              {RPCResult::Type::STR, "current_algorithm", "The active difficulty algorithm"},
+                              {RPCResult::Type::NUM, "lwma_overflow_fix_height", "The block height from which LWMA gives the minimum difficulty when its calculation overflows (DebitMyData 1.4.0)"},
+                              {RPCResult::Type::BOOL, "lwma_overflow_fix_active", "Whether that fix applies to the next block"},
                           }},
                       RPCExamples{
                           HelpExampleCli("getdifficultyalgorithm", "")
@@ -3704,6 +3706,8 @@ static RPCMethod getdifficultyalgorithm()
 
                           UniValue result(UniValue::VOBJ);
                           result.pushKV("current_algorithm", algorithm);
+                          result.pushKV("lwma_overflow_fix_height", params.LWMAFixHeight);
+                          result.pushKV("lwma_overflow_fix_active", pindexLast->nHeight + 1 >= params.LWMAFixHeight);
                           return result;
                       }};
 }

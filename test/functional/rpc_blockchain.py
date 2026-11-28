@@ -496,7 +496,11 @@ class BlockchainTest(DebitMyDataTestFramework):
         assert abs(difficulty * 2**31 - 1) < 0.0001
 
         self.log.info("Test getdifficultyalgorithm (regtest: no difficulty adjustment)")
-        assert_equal(self.nodes[0].getdifficultyalgorithm(), {"current_algorithm": "None (fixed difficulty)"})
+        assert_equal(self.nodes[0].getdifficultyalgorithm(), {
+            "current_algorithm": "None (fixed difficulty)",
+            "lwma_overflow_fix_height": 0,
+            "lwma_overflow_fix_active": True,
+        })
 
     def _test_getnetworkhashps(self):
         self.log.info("Test getnetworkhashps")
