@@ -457,15 +457,12 @@ QVariant TransactionTableModel::txStatusDecoration(const TransactionRecord *wtx)
         return QIcon(":/icons/transaction_0");
     case TransactionStatus::Abandoned:
         return QIcon(":/icons/transaction_abandoned");
-    case TransactionStatus::Confirming:
-        switch(wtx->status.depth)
-        {
-        case 1: return QIcon(":/icons/transaction_1");
-        case 2: return QIcon(":/icons/transaction_2");
-        case 3: return QIcon(":/icons/transaction_3");
-        case 4: return QIcon(":/icons/transaction_4");
-        default: return QIcon(":/icons/transaction_5");
-        };
+    case TransactionStatus::Confirming: {
+        // The five clock icons spread over the confirmations still needed (1 to 10 of 11).
+        const int64_t needed{TransactionRecord::RecommendedNumConfirmations - 1};
+        const int64_t part{std::clamp<int64_t>(1 + (wtx->status.depth - 1) * 5 / needed, 1, 5)};
+        return QIcon(QString(":/icons/transaction_%1").arg(part));
+        }
     case TransactionStatus::Confirmed:
         return QIcon(":/icons/transaction_confirmed");
     case TransactionStatus::Conflicted:

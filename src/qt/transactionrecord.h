@@ -72,8 +72,10 @@ public:
         RecvFromOther,
     };
 
-    /** Number of confirmation recommended for accepting a transaction */
-    static constexpr int RecommendedNumConfirmations{6};
+    /** Number of confirmations recommended for accepting a transaction: one more than the
+     * 10 blocks a DebitMyData node can reorganize (-maxreorgdepth), so that a payment shown as
+     * confirmed cannot be reversed by a 51% attack. */
+    static constexpr int RecommendedNumConfirmations{11};
 
     TransactionRecord():
             hash(), time(0), type(Other), debit(0), credit(0), idx(0)
